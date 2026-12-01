@@ -8,10 +8,6 @@ import LoginPage from '@/views/LoginPage.vue';
 
 
 const routes: RouteRecordRaw[] = [
-  // {
-  //   path: '/',
-  //   redirect: '/home',
-  // },
   {
     path: '/home',
     name: 'Home',
@@ -23,6 +19,12 @@ const routes: RouteRecordRaw[] = [
     name: 'Login',
     component: LoginPage,
   },
+  {
+    path: '/upload',
+    name: 'Upload',
+    component: () => import('@/views/UploadPage.vue'),
+    meta: {requiresAuth : true},
+  }
 ];
 
 const router = createRouter({
