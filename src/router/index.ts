@@ -5,17 +5,17 @@ import HomePage from '../views/HomePage.vue';
 import LoginPage from '@/views/LoginPage.vue';
 
 const routes: RouteRecordRaw[] = [
+  // {
+  //   path: '/',
+  //   redirect: '/home',
+  // },
+  // {
+  //   path: '/home',
+  //   name: 'Home',
+  //   component: HomePage,
+  // },
   {
     path: '/',
-    redirect: '/home',
-  },
-  {
-    path: '/home',
-    name: 'Home',
-    component: HomePage,
-  },
-  {
-    path: '/login',
     name: 'Login',
     component: LoginPage,
   },
