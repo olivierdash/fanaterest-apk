@@ -24,7 +24,7 @@
 - [ ] Actualiser la liste en tirant l'écran vers le bas (à répartir)
 
 ### 3. Formulaire avec upload d'image
-- [ ] Formulaire d'ajout : titre, description, image (fana)
+- [x] Formulaire d'ajout : titre, description, image (fana)
 - [ ] Upload d'image uniquement si l'user est connecté (fana)
 - [ ] Choisir la photo depuis la galerie ou la caméra (fana)
 - [ ] Compte Cloudinary + envoi de l'image (à la place de Firebase Storage, bloqué par le forfait Blaze) (fana)
