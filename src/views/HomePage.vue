@@ -21,13 +21,24 @@
             >UI Components</a
           >
         </p>
+        <ion-button expand="block" fill="outline" @click="deconneter">Se deconnecter</ion-button>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonHeader, IonPage, IonTitle, IonToolbar } from '@ionic/vue';
+import { IonContent, IonHeader, IonPage, IonTitle, IonToolbar, IonButton } from '@ionic/vue';
+import { useRouter } from 'vue-router';
+import {auth} from '@/firebase';
+import { signOut } from 'firebase/auth';
+
+const router = useRouter();
+
+async function deconneter() {
+  await signOut(auth);
+  router.push({name: "Login"});
+}
 </script>
 
 <style scoped>

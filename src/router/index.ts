@@ -1,19 +1,23 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { RouteRecordRaw } from 'vue-router';
 
-import HomePage from '../views/HomePage.vue';
+import { auth } from "@/firebase";
+import HomePage from '@/views/HomePage.vue';
 import LoginPage from '@/views/LoginPage.vue';
+
 
 const routes: RouteRecordRaw[] = [
   // {
   //   path: '/',
   //   redirect: '/home',
   // },
-  // {
-  //   path: '/home',
-  //   name: 'Home',
-  //   component: HomePage,
-  // },
+  {
+    path: '/home',
+    name: 'Home',
+    component: HomePage,
+    meta: {requiresAuth : true},
+  },
   {
     path: '/',
     name: 'Login',
@@ -24,6 +28,24 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+});
+
+function getUser(): Promise<User | null> {
+    return new Promise((resolve) => {
+        const stop = onAuthStateChanged(auth, (user) =>{
+            stop();
+            resolve(user);
+        });
+    });
+}
+
+router.beforeEach(async (to) => {
+    if (to.meta.requiresAuth) {
+        const user = await getUser();
+        if (!user) {
+            return {name: "Login"};
+        }
+    }
 });
 
 export default router;
