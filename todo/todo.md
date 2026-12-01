@@ -9,12 +9,12 @@
 ## Fonctionnalités obligatoires (consigne du TP)
 
 ### 1. Login avec Firebase
-- [ ] Page de login et inscription par email (olivier) (en cours)
-- [ ] Déconnexion (olivier)
-- [ ] Redirection vers l'accueil après connexion (olivier)
-- [ ] Garder l'utilisateur connecté quand on rouvre l'appli (olivier)
-- [ ] Protéger les pages : renvoyer vers /login si l'utilisateur n'est pas connecté (olivier)
-- [ ] Messages d'erreur lisibles en français (ex. "Mot de passe incorrect" au lieu de auth/invalid-credential) (olivier)
+- [x] Page de login et inscription par email (olivier) (en cours)
+- [x] Déconnexion (olivier)
+- [x] Redirection vers l'accueil après connexion (olivier)
+- [x] Garder l'utilisateur connecté quand on rouvre l'appli (olivier)
+- [x] Protéger les pages : renvoyer vers /login si l'utilisateur n'est pas connecté (olivier)
+- [x] Messages d'erreur lisibles en français (ex. "Mot de passe incorrect" au lieu de auth/invalid-credential) (olivier)
 
 ### 2. Liste et fiche
 - [ ] Page d'accueil / liste des images de tous les users (olivier)
