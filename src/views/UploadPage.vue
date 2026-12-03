@@ -60,8 +60,9 @@
   modalController,
 } from '@ionic/vue';
 import { cameraOutline, trashOutline } from 'ionicons/icons';
-import { ImageData } from '@/types/pinterest';
+import type { ImageData } from '@/types/pinterest';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { uploadImage } from '@/services/api';
 
 const form = ref<ImageData>({title: '', description: '', image: null});
 const isSubmitting = ref(false);
@@ -104,9 +105,7 @@ async function submitForm() {
     isSubmitting.value = true;
 
     try {
-        /* 
-        Envoyer les données du formulaire à votre backend ou à l'API
-        */
+        
        await modalController.dismiss({ saved: true }, 'confirm');
     }catch (error) {
         console.error('Error submitting form:', error);
