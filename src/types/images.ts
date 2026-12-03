@@ -1,7 +1,7 @@
 export interface Image{
-    id: number;
-    url: string;
-    nom: string;
+    id: string;
+    imageUrl: string;
+    titre: string;
     description: string;
     auteur: string;
     date: number;
