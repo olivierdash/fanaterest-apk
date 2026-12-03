@@ -3,10 +3,10 @@
         <ion-header>
             <ion-toolbar>
                 <ion-title>Uploader une image</ion-title>
+                <ion-buttons slot="end">
+                    <ion-button @click="modalController.dismiss(null, 'cancel')">Fermer</ion-button>
+                </ion-buttons>
             </ion-toolbar>
-            <ion-buttons slot="end">
-                <ion-button @click="modalController.dismiss(null, 'cancel')">Fermer</ion-button>
-            </ion-buttons>
         </ion-header>
 
         <ion-content class="ion-padding">
@@ -16,12 +16,9 @@
                     <ion-input v-model.trim="form.title" type="text" placeholder="Entrez un titre"></ion-input>
                 </ion-item>
                 <ion-item>
-                    <ion-label position="stacked" >Description</ion-label>
-                    <ion-textarea v-model="form.description"
-                    placeholder="Entrez une description" :rows="4"
-                    auto-grow
-                    >
-                        
+                    <ion-label position="stacked">Description</ion-label>
+                    <ion-textarea v-model="form.description" placeholder="Entrez une description" :rows="4" auto-grow>
+
                     </ion-textarea>
                 </ion-item>
 
@@ -33,42 +30,42 @@
                     <div v-if="imagePreview" class="preview">
                         <img :src="imagePreview" alt="">
                         <ion-button fill="clear" color="danger" size="small" @click="removeImage">
-                            <ion-icon :icon="trashOutline" ></ion-icon>
+                            <ion-icon :icon="trashOutline"></ion-icon>
                         </ion-button>
                     </div>
 
                     <ion-button expand="block" fill="outline" @click="pickImage">
-                        <ion-icon slot="start" :icon="cameraOutline" >Choisir une image</ion-icon>
+                        <ion-icon slot="start" :icon="cameraOutline" />Choisir une image
                     </ion-button>
                 </div>
 
-                <ion-button expand="block" type="submit" class="ion-margin-top" >
+                <ion-button expand="block" type="submit" class="ion-margin-top">
                     <ion-spinner v-if="isSubmitting" name="crescent"></ion-spinner>
-                    <span v-else >Enregistrer</span>
+                    <span v-else>Enregistrer</span>
                 </ion-button>
             </form>
 
         </ion-content>
     </ion-page>
-</template> 
+</template>
 
 <script setup lang="ts">
-    import { ref } from 'vue';
-    import {
-  IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButtons,
-  IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonIcon, IonSpinner,
-  modalController,
+import { ref } from 'vue';
+import {
+    IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButtons,
+    IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonIcon, IonSpinner,
+    modalController,
 } from '@ionic/vue';
 import { cameraOutline, trashOutline } from 'ionicons/icons';
-import type { ImageData } from '@/types/pinterest';
+import type { ImageForm } from '@/types/pinterest';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { uploadImage } from '@/services/api';
 
-const form = ref<ImageData>({title: '', description: '', image: null});
+const form = ref<ImageForm>({ title: '', description: '', image: null });
 const isSubmitting = ref(false);
 const imagePreview = ref<string | null>(null);
 
-async function pickImage(){
+async function pickImage() {
     try {
         const photo = await Camera.getPhoto({
             quality: 90,
@@ -77,7 +74,7 @@ async function pickImage(){
             source: CameraSource.Prompt
         });
 
-        if(photo && photo.dataUrl){
+        if (photo && photo.dataUrl) {
             imagePreview.value = photo.dataUrl;
             form.value.image = await fetch(photo.dataUrl)
                 .then(res => res.blob())
@@ -105,9 +102,9 @@ async function submitForm() {
     isSubmitting.value = true;
 
     try {
-        
-       await modalController.dismiss({ saved: true }, 'confirm');
-    }catch (error) {
+
+        await modalController.dismiss({ saved: true }, 'confirm');
+    } catch (error) {
         console.error('Error submitting form:', error);
     } finally {
         isSubmitting.value = false;
@@ -115,31 +112,34 @@ async function submitForm() {
 }
 
 function removeImage() {
-  form.value.image = null;
-  imagePreview.value = null;
+    form.value.image = null;
+    imagePreview.value = null;
 }
 
 </script>
 
 <style scoped>
 .image-upload {
-  margin: 12px 0;
+    margin: 12px 0;
 }
+
 .preview {
-  position: relative;
-  display: inline-block;
+    position: relative;
+    display: inline-block;
 }
+
 .preview img {
-  width: 100%;
-  max-height: 240px;
-  object-fit: cover;
-  border-radius: 8px;
+    width: 100%;
+    max-height: 240px;
+    object-fit: cover;
+    border-radius: 8px;
 }
+
 .preview ion-button {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 50%;
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 50%;
 }
 </style>
