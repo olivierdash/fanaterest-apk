@@ -24,7 +24,13 @@ const routes: RouteRecordRaw[] = [
     name: 'Upload',
     component: () => import('@/views/UploadPage.vue'),
     meta: {requiresAuth : true},
-  }
+  },
+  {
+    path: '/detail/:id',
+    name: 'Detail',
+    component: DetailPage,
+    meta: {requiresAuth : true},
+  },
 ];
 
 const router = createRouter({

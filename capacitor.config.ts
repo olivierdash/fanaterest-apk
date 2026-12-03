@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'io.ionic.starter',
-  appName: 'fanaterest-apk',
+  appId: 'com.fanaterest.app',
+  appName: 'Fanaterest',
   webDir: 'dist'
 };
 
