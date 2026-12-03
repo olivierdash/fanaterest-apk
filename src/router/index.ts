@@ -3,9 +3,9 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { RouteRecordRaw } from 'vue-router';
 
 import { auth } from '@/firebase';
+import DetailPage from '@/views/DetailPage.vue';
 import HomePage from '@/views/HomePage.vue';
 import LoginPage from '@/views/LoginPage.vue';
-import DetailPage from '@/views/DetailPage.vue';
 
 const routes: RouteRecordRaw[] = [
   {
