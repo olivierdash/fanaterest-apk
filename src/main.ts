@@ -1,3 +1,4 @@
+import { defineCustomElements } from '@ionic/pwa-elements/loader';
 import { IonicVue } from '@ionic/vue';
 import { createApp } from 'vue';
 
@@ -35,6 +36,8 @@ import '@ionic/vue/css/palettes/dark.system.css';
 import './theme/variables.css';
 
 const app = createApp(App).use(IonicVue).use(router);
+
+defineCustomElements(window);
 
 router.isReady().then(() => {
   app.mount('#app');
