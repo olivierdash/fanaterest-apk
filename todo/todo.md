@@ -17,19 +17,19 @@
 - [x] Messages d'erreur lisibles en français (ex. "Mot de passe incorrect" au lieu de auth/invalid-credential) (olivier)
 
 ### 2. Liste et fiche
-- [ ] Page d'accueil / liste des images de tous les users (olivier)
-- [ ] Page fiche : détail d'une image (titre, description, auteur, date) (à répartir)
-- [ ] Navigation liste → fiche → retour (à répartir)
-- [ ] Indicateur de chargement et message "Aucune image" quand la liste est vide (à répartir)
-- [ ] Actualiser la liste en tirant l'écran vers le bas (à répartir)
+- [x] Page d'accueil / liste des images de tous les users (olivier)
+- [x] Page fiche : détail d'une image (titre, description, auteur, date) (à répartir)
+- [x] Navigation liste → fiche → retour (à répartir)
+- [x] Indicateur de chargement et message "Aucune image" quand la liste est vide (à répartir)
+- [x] Actualiser la liste en tirant l'écran vers le bas (à répartir)
 
 ### 3. Formulaire avec upload d'image
 - [x] Formulaire d'ajout : titre, description, image (fana)
 - [x] Upload d'image uniquement si l'user est connecté (fana)
 - [x] Choisir la photo depuis la galerie ou la caméra (fana)
-- [ ] Compte Cloudinary + envoi de l'image (à la place de Firebase Storage, bloqué par le forfait Blaze) (fana)
-- [ ] Enregistrer le lien de l'image dans Firestore (fana)
-- [ ] Validation : champs obligatoires, taille et type de fichier (fana)
+- [x] Compte Cloudinary + envoi de l'image (à la place de Firebase Storage, bloqué par le forfait Blaze) (fana)
+- [x] Enregistrer le lien de l'image dans Firestore (fana)
+- [x] Validation : champs obligatoires, taille et type de fichier (fana)
 
 ### 4. Notifications et backend Firebase
 - [ ] Notification quand une nouvelle image est ajoutée (Cloud Messaging) (à répartir)

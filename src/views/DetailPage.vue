@@ -55,3 +55,10 @@ async function chargerImage() {
 
 onMounted(chargerImage);
 </script>
+<style scoped>
+ion-card img {
+    width: 100%;
+    max-height: 400px;
+    object-fit: cover;
+}
+</style>

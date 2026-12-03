@@ -38,7 +38,9 @@
                         <ion-icon slot="start" :icon="cameraOutline" />Choisir une image
                     </ion-button>
                 </div>
-
+                <ion-text v-if="erreur" color="danger">
+                    <p>{{ erreur }}</p>
+                </ion-text>
                 <ion-button expand="block" type="submit" class="ion-margin-top">
                     <ion-spinner v-if="isSubmitting" name="crescent"></ion-spinner>
                     <span v-else>Enregistrer</span>
@@ -54,17 +56,20 @@ import { ref } from 'vue';
 import {
     IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButtons,
     IonButton, IonItem, IonLabel, IonInput, IonTextarea, IonIcon, IonSpinner,
-    modalController,
+    IonText
 } from '@ionic/vue';
 import { cameraOutline, trashOutline } from 'ionicons/icons';
 import type { ImageForm } from '@/types/pinterest';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
-import { uploadImage } from '@/services/api';
 import { useRouter } from 'vue-router';
+import { addDoc, collection } from 'firebase/firestore';
+import { auth, db } from '@/firebase';
+import { uploadImage } from '@/services/api';
 
 const form = ref<ImageForm>({ title: '', description: '', image: null });
 const isSubmitting = ref(false);
 const imagePreview = ref<string | null>(null);
+const erreur = ref('');
 const router = useRouter();
 
 async function pickImage() {
@@ -88,26 +93,46 @@ async function pickImage() {
     }
 }
 
-function convertDataUrlToFile(dataUrl: string, filename: string): File {
-    const arr = dataUrl.split(',');
-    const mime = arr[0].match(/:(.*?);/)![1];
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
-    }
-    return new File([u8arr], filename, { type: mime });
-}
-
 async function submitForm() {
+    erreur.value = '';
+
+    if (!form.value.title) {
+        erreur.value = 'Le titre est obligatoire';
+        return;
+    }
+    if (!form.value.image) {
+        erreur.value = 'Choisissez une image';
+        return;
+    }
+    if (!form.value.image.type.startsWith('image/')) {
+        erreur.value = 'Le fichier doit être une image';
+        return;
+    }
+    if (form.value.image.size > 5 * 1024 * 1024) {
+        erreur.value = 'Image trop lourde (5 Mo maximum)';
+        return;
+    }
+
+    const utilisateur = auth.currentUser;
+    if (!utilisateur?.email) {
+        erreur.value = 'Vous devez être connecté';
+        return;
+    }
+
     isSubmitting.value = true;
-
     try {
-
-        await router.replace({name: 'Home'});
-    } catch (error) {
-        console.error('Error submitting form:', error);
+        const imageUrl = await uploadImage(form.value.image);
+        await addDoc(collection(db, 'images'), {
+            titre: form.value.title,
+            description: form.value.description,
+            imageUrl,
+            auteur: utilisateur.email,
+            date: Date.now(),
+        });
+        await router.replace({ name: 'Home' });
+    } catch (e) {
+        console.error('Error submitting form:', e);
+        erreur.value = "L'enregistrement a échoué, réessayez";
     } finally {
         isSubmitting.value = false;
     }

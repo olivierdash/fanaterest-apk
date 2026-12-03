@@ -37,4 +37,4 @@ npm-debug.log*
 /blob-report/
 /playwright/.cache/
 
-.env
+.env.env
