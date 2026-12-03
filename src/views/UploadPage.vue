@@ -4,7 +4,7 @@
             <ion-toolbar>
                 <ion-title>Uploader une image</ion-title>
                 <ion-buttons slot="end">
-                    <ion-button @click="modalController.dismiss(null, 'cancel')">Fermer</ion-button>
+                    <ion-button @click="router.back()">Fermer</ion-button>
                 </ion-buttons>
             </ion-toolbar>
         </ion-header>
@@ -60,10 +60,12 @@ import { cameraOutline, trashOutline } from 'ionicons/icons';
 import type { ImageForm } from '@/types/pinterest';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { uploadImage } from '@/services/api';
+import { useRouter } from 'vue-router';
 
 const form = ref<ImageForm>({ title: '', description: '', image: null });
 const isSubmitting = ref(false);
 const imagePreview = ref<string | null>(null);
+const router = useRouter();
 
 async function pickImage() {
     try {
@@ -103,7 +105,7 @@ async function submitForm() {
 
     try {
 
-        await modalController.dismiss({ saved: true }, 'confirm');
+        await router.replace({name: 'Home'});
     } catch (error) {
         console.error('Error submitting form:', error);
     } finally {
