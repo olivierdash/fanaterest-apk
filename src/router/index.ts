@@ -8,10 +8,6 @@ import LoginPage from '@/views/LoginPage.vue';
 import DetailPage from '@/views/DetailPage.vue';
 
 const routes: RouteRecordRaw[] = [
-  // {
-  //   path: '/',
-  //   redirect: '/home',
-  // },
   {
     path: '/home',
     name: 'Home',
@@ -24,11 +20,11 @@ const routes: RouteRecordRaw[] = [
     component: LoginPage,
   },
   {
-    path: '/image/:id',
-    name: 'Detail',
-    component: DetailPage,
-    meta: { requiresAuth: true },
-  },
+    path: '/upload',
+    name: 'Upload',
+    component: () => import('@/views/UploadPage.vue'),
+    meta: {requiresAuth : true},
+  }
 ];
 
 const router = createRouter({

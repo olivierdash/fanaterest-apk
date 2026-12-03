@@ -25,8 +25,8 @@
 
 ### 3. Formulaire avec upload d'image
 - [x] Formulaire d'ajout : titre, description, image (fana)
-- [ ] Upload d'image uniquement si l'user est connecté (fana)
-- [ ] Choisir la photo depuis la galerie ou la caméra (fana)
+- [x] Upload d'image uniquement si l'user est connecté (fana)
+- [x] Choisir la photo depuis la galerie ou la caméra (fana)
 - [ ] Compte Cloudinary + envoi de l'image (à la place de Firebase Storage, bloqué par le forfait Blaze) (fana)
 - [ ] Enregistrer le lien de l'image dans Firestore (fana)
 - [ ] Validation : champs obligatoires, taille et type de fichier (fana)
