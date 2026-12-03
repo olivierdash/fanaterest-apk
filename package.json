@@ -53,5 +53,10 @@
     "vue-tsc": "^3.3.5"
   },
   "prettier": "@ionic/prettier-config",
-  "description": "An Ionic project"
+  "description": "An Ionic project",
+  "allowScripts": {
+    "core-js@3.51.0": true,
+    "protobufjs@7.6.6": true,
+    "@firebase/util@1.15.3": true
+  }
 }
