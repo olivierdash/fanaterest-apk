@@ -232,6 +232,32 @@ export async function updateDisplayName(displayName: string): Promise<void> {
   }
 
   await updateProfile(user, { displayName });
+
+  try {
+    await setDoc(doc(db, USERS_COLLECTION, user.uid), { displayName }, { merge: true });
+  } catch (error) {
+    // Le profil Firebase Auth reste la source de vérité pour l'affichage.
+    console.warn('Impossible de synchroniser le nom dans Firestore:', error);
+  }
+}
+
+export async function updateProfilePhoto(image: File): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Vous devez être connecté');
+  }
+
+  const photoURL = await uploadImage(image);
+  await updateProfile(user, { photoURL });
+
+  try {
+    await setDoc(doc(db, USERS_COLLECTION, user.uid), { photoURL }, { merge: true });
+  } catch (error) {
+    // Le profil Firebase Auth reste la source de vérité pour l'affichage.
+    console.warn('Impossible de synchroniser la photo dans Firestore:', error);
+  }
+
+  return photoURL;
 }
 
 export function translateAuthError(code: string): string {

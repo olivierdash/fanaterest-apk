@@ -53,9 +53,9 @@
           </div>
         </div>
 
-        <div class="crop-formats" role="group" aria-label="Format du cadre">
+        <div v-if="formatsDisponibles.length > 1" class="crop-formats" role="group" aria-label="Format du cadre">
           <button
-            v-for="option in IMAGE_FRAMES"
+            v-for="option in formatsDisponibles"
             :key="option.id"
             type="button"
             class="crop-format"
@@ -98,9 +98,11 @@ const props = withDefaults(
     isOpen: boolean;
     source: string | null;
     initialFrame?: ImageFrame;
+    frames?: ImageFrame[];
   }>(),
   {
     initialFrame: DEFAULT_IMAGE_FRAME,
+    frames: () => IMAGE_FRAMES.map((option) => option.id),
   },
 );
 
@@ -124,6 +126,14 @@ const sourceSize = ref({ width: 0, height: 0 });
 const dernierPoint = ref({ x: 0, y: 0 });
 
 const frameCss = computed(() => getFrameCss(frame.value));
+
+const formatsDisponibles = computed(() => {
+  const demandes = props.frames
+    .map((id) => IMAGE_FRAMES.find((option) => option.id === id))
+    .filter((option): option is (typeof IMAGE_FRAMES)[number] => Boolean(option));
+
+  return demandes.length > 0 ? demandes : IMAGE_FRAMES;
+});
 
 const miseEnPage = computed(() =>
   getCoverLayout(sourceSize.value.width, sourceSize.value.height, cadre.value, zoom.value),
@@ -170,6 +180,7 @@ function imageChargee() {
 
 async function choisirFormat(id: ImageFrame) {
   if (frame.value === id) return;
+  if (!formatsDisponibles.value.some((option) => option.id === id)) return;
 
   frame.value = id;
   zoom.value = 1;
@@ -238,7 +249,9 @@ watch(
   async ([ouvert, source, initialFrame]) => {
     if (!ouvert || !source) return;
 
-    frame.value = initialFrame;
+    frame.value = formatsDisponibles.value.some((option) => option.id === initialFrame)
+      ? initialFrame
+      : formatsDisponibles.value[0].id;
     zoom.value = 1;
     offsetX.value = 0;
     offsetY.value = 0;
