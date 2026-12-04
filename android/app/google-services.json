@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "918111900040",
+    "project_id": "fanaterest",
+    "storage_bucket": "fanaterest.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:918111900040:android:df4daef8385b6aa5822a3d",
+        "android_client_info": {
+          "package_name": "com.fanaterest.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBa4xQQwzPsWcFPxVWlo_cY9X-Z_5nDrmM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
