@@ -21,7 +21,7 @@
           class="photo-zone"
           :class="{ 'has-image': imagePreview }"
           :aria-label="imagePreview ? 'Changer la photo' : 'Ajouter une photo'"
-          @click="pickImage"
+          @click="ouvrirChoixSource"
         >
           <template v-if="imagePreview">
             <img :src="imagePreview" alt="Aperçu de la photo sélectionnée" />
@@ -87,9 +87,10 @@ import {
   IonPage,
   IonSpinner,
   IonToolbar,
+  actionSheetController,
   onIonViewWillEnter,
 } from '@ionic/vue';
-import { cameraOutline, close, pencilOutline } from 'ionicons/icons';
+import { cameraOutline, close, imagesOutline, pencilOutline } from 'ionicons/icons';
 import { computed, nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -106,13 +107,39 @@ const descriptionRef = ref<HTMLTextAreaElement | null>(null);
 
 const peutPublier = computed(() => Boolean(form.value.image && form.value.title.trim()) && !isSubmitting.value);
 
-async function pickImage() {
+async function ouvrirChoixSource() {
+  const actionSheet = await actionSheetController.create({
+    header: imagePreview.value ? 'Changer la photo' : 'Ajouter une photo',
+    backdropDismiss: true,
+    buttons: [
+      {
+        text: 'Prendre une photo',
+        icon: cameraOutline,
+        data: { source: CameraSource.Camera },
+      },
+      {
+        text: 'Choisir dans la galerie',
+        icon: imagesOutline,
+        data: { source: CameraSource.Photos },
+      },
+    ],
+  });
+
+  await actionSheet.present();
+
+  const { data, role } = await actionSheet.onDidDismiss<{ source?: CameraSource }>();
+  if (role === 'backdrop' || role === 'cancel' || !data?.source) return;
+
+  await choisirPhoto(data.source);
+}
+
+async function choisirPhoto(source: CameraSource) {
   try {
     const photo = await Camera.getPhoto({
       quality: 90,
       allowEditing: true,
       resultType: CameraResultType.DataUrl,
-      source: CameraSource.Prompt,
+      source,
     });
 
     if (photo && photo.dataUrl) {
