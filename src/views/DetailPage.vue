@@ -1,17 +1,6 @@
 <template>
   <ion-page class="detail-page">
-    <ion-header class="ion-no-border">
-      <ion-toolbar>
-        <ion-buttons slot="start">
-          <ion-back-button default-href="/tabs/home" text="" />
-        </ion-buttons>
-        <ion-buttons slot="end">
-          <span class="toolbar-spacer" aria-hidden="true"></span>
-        </ion-buttons>
-      </ion-toolbar>
-    </ion-header>
-
-    <ion-content>
+    <ion-content ref="contenu" class="detail-content">
       <ion-refresher slot="fixed" @ionRefresh="actualiser">
         <ion-refresher-content />
       </ion-refresher>
@@ -21,68 +10,80 @@
 
       <div v-else class="detail-screen">
         <article class="detail-card">
-          <img class="detail-image" :src="image.imageUrl" :alt="image.titre" />
+          <div class="detail-media">
+            <img class="detail-image" :src="image.imageUrl" :alt="image.titre" />
 
-          <header class="detail-heading">
-            <div class="detail-heading-text">
+            <button type="button" class="detail-back" aria-label="Retour" @click="retour">
+              <ion-icon :icon="arrowBack" />
+            </button>
+          </div>
+
+          <div class="detail-body">
+            <header class="detail-heading">
               <h1 class="detail-title">{{ image.titre }}</h1>
               <p class="detail-meta">{{ image.auteur || 'Anonyme' }} · {{ dateAffichee }}</p>
+            </header>
+
+            <p v-if="image.description" class="detail-description">
+              {{ image.description }}
+            </p>
+
+            <div class="detail-actions">
+              <button
+                type="button"
+                class="detail-favorite"
+                :class="{ 'is-favorite': estFavorite }"
+                :aria-label="estFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+                :aria-pressed="estFavorite"
+                @click="toggleFavorite"
+              >
+                <ion-icon :icon="estFavorite ? heart : heartOutline" />
+              </button>
             </div>
-
-            <button
-              type="button"
-              class="detail-favorite"
-              :class="{ 'is-favorite': estFavorite }"
-              :aria-label="estFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'"
-              :aria-pressed="estFavorite"
-              @click="toggleFavorite"
-            >
-              <ion-icon :icon="estFavorite ? heart : heartOutline" />
-            </button>
-          </header>
-
-          <p v-if="image.description" class="detail-description">
-            {{ image.description }}
-          </p>
+          </div>
         </article>
+
+        <section v-if="autresImages.length" class="detail-more">
+          <ImageGrid
+            :images="autresImages"
+            :favorite-ids="favoriteIds"
+            meta="author"
+            @select="ouvrirFiche"
+            @toggle-favorite="basculer"
+          />
+        </section>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonPage,
-  IonRefresher,
-  IonRefresherContent,
-  IonToolbar,
-  onIonViewWillEnter,
-} from '@ionic/vue';
-import { heart, heartOutline, imageOutline } from 'ionicons/icons';
-import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { IonContent, IonIcon, IonPage, IonRefresher, IonRefresherContent, onIonViewWillEnter } from '@ionic/vue';
+import { arrowBack, heart, heartOutline, imageOutline } from 'ionicons/icons';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import EmptyState from '@/components/EmptyState.vue';
+import ImageGrid from '@/components/ImageGrid.vue';
 import { useFavorites } from '@/composables/useFavorites';
 import { useRefresher } from '@/composables/useRefresher';
-import { getImage } from '@/services/api';
+import { getImage, getImages } from '@/services/api';
 import type { Image } from '@/types/images';
 import { formatDate } from '@/utils/date';
 import { notify } from '@/utils/notify';
 
 const route = useRoute();
+const router = useRouter();
+const contenu = ref<InstanceType<typeof IonContent> | null>(null);
 const image = ref<Image | null>(null);
+const galerie = ref<Image[]>([]);
 const chargement = ref(true);
 
 const { favoriteIds, charger: chargerFavoris, basculer } = useFavorites();
 
 const estFavorite = computed(() => !!image.value && favoriteIds.value.includes(image.value.id));
 const dateAffichee = computed(() => (image.value ? formatDate(image.value.date) : ''));
+const autresImages = computed(() => galerie.value.filter((item) => item.id !== image.value?.id));
 
 async function chargerImage() {
   const id = route.params.id as string;
@@ -98,8 +99,12 @@ async function chargerImage() {
   }
 }
 
+async function chargerGalerie() {
+  galerie.value = await getImages();
+}
+
 const actualiser = useRefresher(async () => {
-  await Promise.all([chargerImage(), chargerFavoris()]);
+  await Promise.all([chargerImage(), chargerGalerie(), chargerFavoris()]);
 });
 
 async function toggleFavorite() {
@@ -113,13 +118,31 @@ async function toggleFavorite() {
   });
 }
 
-onIonViewWillEnter(chargerImage);
+function ouvrirFiche(id: string) {
+  router.push({ name: 'Detail', params: { id } });
+}
+
+function retour() {
+  if (window.history.state?.back) {
+    router.back();
+  } else {
+    router.replace({ name: 'Home' });
+  }
+}
+
+onIonViewWillEnter(async () => {
+  await Promise.all([chargerImage(), chargerGalerie()]);
+});
 
 watch(
   () => route.params.id,
-  (id) => {
+  async (id) => {
     if (typeof id === 'string' && route.name === 'Detail') {
-      chargerImage();
+      await chargerImage();
+
+      nextTick(() => {
+        (contenu.value?.$el as HTMLIonContentElement | undefined)?.scrollToTop(0);
+      });
     }
   },
 );
@@ -127,125 +150,85 @@ watch(
 
 <style scoped>
 .detail-page {
-  --d-bg: #fafafa;
-  --d-surface: #ffffff;
-  --d-container: #f2f2f7;
-  --d-container-high: #e5e5ea;
-  --d-title: #1a1a1a;
-  --d-body: #4a4a4a;
-  --d-primary: #5b4cdb;
-  --d-favorite: #e5484d;
-  --d-favorite-soft: #ffedeb;
-  --d-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   font-family: 'Inter', sans-serif;
 }
 
-ion-header {
-  box-shadow: none;
-}
-
-ion-header::after {
-  display: none;
-}
-
-ion-toolbar {
-  --background: var(--d-bg);
-  --border-width: 0;
-  --min-height: 64px;
-  --padding-start: 20px;
-  --padding-end: 20px;
-  --padding-top: 24px;
-  --padding-bottom: 16px;
-}
-
-ion-title {
-  padding-inline: 0;
-  font-family: 'Inter', sans-serif;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.1px;
-  text-align: center;
-  color: var(--d-title);
-}
-
-ion-back-button {
-  --color: var(--d-body);
-  --icon-margin-end: 0;
-  --icon-margin-start: 0;
-  --icon-padding-end: 0;
-  --icon-padding-start: 0;
-  --padding-end: 0;
-  --padding-start: 0;
-}
-
-ion-back-button::part(native) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0;
-  border-radius: 9999px;
-  background: var(--d-container);
-  transition: background-color 120ms ease-out;
-}
-
-ion-back-button::part(native):hover {
-  background: var(--d-container-high);
-}
-
-ion-back-button::part(icon) {
-  margin: 0;
-  padding: 0;
-  font-size: 24px;
-}
-
-.toolbar-spacer {
-  display: block;
-  width: 40px;
-  height: 40px;
-}
-
-ion-content {
-  --background: var(--d-bg);
+.detail-content {
+  --background: var(--app-bg);
+  --padding-top: calc(12px + env(safe-area-inset-top));
 }
 
 .detail-screen {
   width: 100%;
-  max-width: 390px;
+  max-width: var(--app-max-width);
   margin: 0 auto;
-  padding: 0 16px 32px;
+  padding: 0 0 calc(32px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 .detail-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
   overflow: hidden;
-  border-radius: 16px;
-  background: var(--d-surface);
-  box-shadow: var(--d-shadow);
+  background: var(--app-surface);
+}
+
+.detail-media {
+  position: relative;
+  background: var(--app-field);
 }
 
 .detail-image {
   display: block;
   width: 100%;
-  max-height: 460px;
-  border-radius: 12px;
-  background: var(--d-container);
+  max-height: 520px;
   object-fit: cover;
 }
 
-.detail-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+.detail-back {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--app-radius-pill);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
 }
 
-.detail-heading-text {
+.detail-back:hover {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.detail-back:active {
+  transform: scale(0.94);
+}
+
+.detail-back:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.detail-back ion-icon {
+  font-size: 24px;
+}
+
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.detail-heading {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -258,7 +241,7 @@ ion-content {
   font-weight: 600;
   line-height: 28px;
   letter-spacing: -0.2px;
-  color: var(--d-title);
+  color: var(--app-text-primary);
   overflow-wrap: anywhere;
 }
 
@@ -268,20 +251,36 @@ ion-content {
   font-weight: 500;
   line-height: 18px;
   letter-spacing: 0.1px;
-  color: var(--d-body);
+  color: var(--app-text-muted);
+}
+
+.detail-description {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--app-text-body);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
 }
 
 .detail-favorite {
   display: grid;
-  flex-shrink: 0;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 9999px;
-  background: var(--d-container);
-  color: var(--d-body);
+  border-radius: var(--app-radius-pill);
+  background: var(--app-field);
+  color: var(--app-text-body);
   cursor: pointer;
   transition:
     background-color 120ms ease-out,
@@ -290,11 +289,11 @@ ion-content {
 }
 
 .detail-favorite:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .detail-favorite:focus-visible {
-  outline: 2px solid var(--d-primary);
+  outline: 2px solid var(--app-primary);
   outline-offset: 2px;
 }
 
@@ -303,17 +302,15 @@ ion-content {
 }
 
 .detail-favorite.is-favorite {
-  background: var(--d-favorite-soft);
-  color: var(--d-favorite);
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--app-favorite);
 }
 
-.detail-description {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 22px;
-  color: var(--d-body);
-  white-space: pre-line;
-  text-wrap: pretty;
+.detail-more {
+  margin-top: 20px;
+}
+
+.detail-screen .detail-more :deep(.images-grid) {
+  padding: 8px 16px 0;
 }
 </style>
