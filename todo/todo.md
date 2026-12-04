@@ -41,13 +41,13 @@
 - [ ] Tester l'APK sur un vrai téléphone (à répartir)
 
 ## Profil utilisateur
-- [ ] Page profil : email, nom, photo (fana)
-- [ ] Modifier son nom d'affichage (fana)
-- [ ] Voir la liste de ses propres images (fana)
+- [x] Page profil : email, nom, photo (fana)
+- [x] Modifier son nom d'affichage (fana)
+- [x] Voir la liste de ses propres images (fana)
 - [ ] Supprimer ses propres images (fana)
 
 ## Qualité
-- [ ] Type TypeScript pour une image (titre, description, lien, auteur, date) (à répartir)
+- [x] Type TypeScript pour une image (titre, description, lien, auteur, date) (à répartir)
 - [ ] Un nom d'auteur affiché sur chaque image (à répartir)
 - [ ] Icône et nom de l'application (à répartir)
 - [ ] README avec les étapes d'installation (à répartir)
