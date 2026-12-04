@@ -3,6 +3,8 @@ import { actionSheetController } from '@ionic/vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import ImageCropModal from '@/components/upload/ImageCropModal.vue';
+import { createImage } from '@/services/api';
 import UploadPage from '@/views/UploadPage.vue';
 
 vi.mock('@ionic/vue', async (importOriginal) => {
@@ -51,6 +53,8 @@ describe('UploadPage — choix de la source', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+    URL.createObjectURL = vi.fn(() => 'blob:preview') as never;
+    URL.revokeObjectURL = vi.fn() as never;
   });
 
   test("propose uniquement l'appareil photo et la galerie", async () => {
@@ -86,17 +90,88 @@ describe('UploadPage — choix de la source', () => {
     preparerFeuille('selected', { source: 'PHOTOS' });
     mockedGetPhoto.mockResolvedValue({ dataUrl: 'data:image/png;base64,AAAA' } as never);
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        blob: () => Promise.resolve(new Blob(['photo'], { type: 'image/png' })),
-      }),
-    );
+    const wrapper = monterPage();
+    await wrapper.get('.photo-zone').trigger('click');
+    await flushPromises();
+
+    expect(mockedGetPhoto).toHaveBeenCalledWith(expect.objectContaining({ source: 'PHOTOS', allowEditing: false }));
+
+    const modal = wrapper.findComponent(ImageCropModal);
+    expect(modal.props('isOpen')).toBe(true);
+    expect(modal.props('source')).toBe('data:image/png;base64,AAAA');
+  });
+});
+
+describe('UploadPage — recadrage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    URL.createObjectURL = vi.fn(() => 'blob:preview') as never;
+    URL.revokeObjectURL = vi.fn() as never;
+  });
+
+  async function ouvrirEditeur() {
+    preparerFeuille('selected', { source: 'PHOTOS' });
+    mockedGetPhoto.mockResolvedValue({ dataUrl: 'data:image/png;base64,AAAA' } as never);
 
     const wrapper = monterPage();
     await wrapper.get('.photo-zone').trigger('click');
     await flushPromises();
 
-    expect(mockedGetPhoto).toHaveBeenCalledWith(expect.objectContaining({ source: 'PHOTOS' }));
+    return wrapper;
+  }
+
+  test("applique le format choisi à l'aperçu", async () => {
+    const wrapper = await ouvrirEditeur();
+    const fichier = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' });
+
+    wrapper.findComponent(ImageCropModal).vm.$emit('confirm', { file: fichier, frame: 'portrait' });
+    await flushPromises();
+
+    const apercu = wrapper.get('.photo-zone');
+    expect(apercu.attributes('style')).toContain('aspect-ratio: 4 / 5');
+    expect(apercu.get('.frame-badge').text()).toBe('4:5');
+    expect(wrapper.find('.recrop-btn').exists()).toBe(true);
+  });
+
+  test('publie avec le format recadré', async () => {
+    vi.mocked(createImage).mockResolvedValue('image-1');
+    const wrapper = await ouvrirEditeur();
+    const fichier = new File(['photo'], 'photo.jpg', { type: 'image/jpeg' });
+
+    wrapper.findComponent(ImageCropModal).vm.$emit('confirm', { file: fichier, frame: 'classic' });
+    await flushPromises();
+
+    await wrapper.get('#upload-title').setValue('Mon souvenir');
+    await wrapper.get('#upload-form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(createImage).toHaveBeenCalledWith(
+      expect.objectContaining({ titre: 'Mon souvenir', image: fichier, frame: 'classic' }),
+    );
+  });
+
+  test('annuler un nouveau choix conserve la photo déjà recadrée', async () => {
+    preparerFeuille('selected', { source: 'PHOTOS' });
+    mockedGetPhoto.mockResolvedValueOnce({ dataUrl: 'data:image/png;base64,PREMIERE' } as never);
+
+    const wrapper = monterPage();
+    await wrapper.get('.photo-zone').trigger('click');
+    await flushPromises();
+
+    const modal = wrapper.findComponent(ImageCropModal);
+    modal.vm.$emit('confirm', { file: new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }), frame: 'square' });
+    await flushPromises();
+
+    mockedGetPhoto.mockResolvedValueOnce({ dataUrl: 'data:image/png;base64,DEUXIEME' } as never);
+    await wrapper.get('.photo-zone').trigger('click');
+    await flushPromises();
+
+    expect(modal.props('source')).toBe('data:image/png;base64,DEUXIEME');
+
+    modal.vm.$emit('cancel');
+    await flushPromises();
+
+    expect(modal.props('source')).toBe('data:image/png;base64,PREMIERE');
   });
 });

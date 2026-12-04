@@ -20,6 +20,17 @@ function monter(favoriteIds: string[] = []) {
   });
 }
 
+function monterAvec(images: Image[]) {
+  return mount(ImageGrid, {
+    props: { images, favoriteIds: [] },
+    global: { stubs: { IonIcon: true } },
+  });
+}
+
+function image(id: string, frame?: Image['frame']): Image {
+  return { ...IMAGE, id, frame };
+}
+
 describe('ImageGrid — favoris', () => {
   test('affiche le cœur actif pour un favori', () => {
     const bouton = monter(['image-1']).get('button.favorite-btn');
@@ -42,5 +53,55 @@ describe('ImageGrid — favoris', () => {
 
     expect(wrapper.emitted('toggle-favorite')?.[0]).toEqual(['image-1']);
     expect(wrapper.emitted('select')).toBeUndefined();
+  });
+});
+
+describe('ImageGrid — formats et colonnes', () => {
+  test('applique le ratio du cadre de chaque image', () => {
+    const wrapper = monterAvec([
+      image('carre', 'square'),
+      image('portrait', 'portrait'),
+      image('classique', 'classic'),
+    ]);
+    const styles = wrapper.findAll('.image-card').map((carte) => carte.attributes('style'));
+
+    expect(styles).toContain('aspect-ratio: 1 / 1;');
+    expect(styles).toContain('aspect-ratio: 4 / 5;');
+    expect(styles).toContain('aspect-ratio: 3 / 4;');
+  });
+
+  test('garde le format carré pour une ancienne image sans cadre', () => {
+    const carte = monterAvec([image('ancienne')]).get('.image-card');
+
+    expect(carte.attributes('style')).toContain('aspect-ratio: 1 / 1');
+  });
+
+  test('répartit les images dans deux colonnes sans en perdre', () => {
+    const images = [
+      image('a', 'square'),
+      image('b', 'portrait'),
+      image('c', 'classic'),
+      image('d', 'square'),
+      image('e', 'portrait'),
+    ];
+    const wrapper = monterAvec(images);
+    const colonnes = wrapper.findAll('.images-column');
+
+    expect(colonnes).toHaveLength(2);
+    expect(colonnes[0].findAll('.image-card').length + colonnes[1].findAll('.image-card').length).toBe(5);
+    expect(wrapper.findAll('.image-card')).toHaveLength(5);
+  });
+
+  test('équilibre la hauteur des colonnes avec des formats mixtes', () => {
+    const wrapper = monterAvec([
+      image('a', 'classic'),
+      image('b', 'classic'),
+      image('c', 'square'),
+      image('d', 'square'),
+    ]);
+    const colonnes = wrapper.findAll('.images-column');
+
+    expect(colonnes[0].findAll('.image-card')).toHaveLength(2);
+    expect(colonnes[1].findAll('.image-card')).toHaveLength(2);
   });
 });

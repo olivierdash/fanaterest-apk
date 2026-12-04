@@ -11,7 +11,12 @@
       <div v-else class="detail-screen">
         <article class="detail-card">
           <div class="detail-media">
-            <img class="detail-image" :src="image.imageUrl" :alt="image.titre" />
+            <img
+              class="detail-image"
+              :src="image.imageUrl"
+              :alt="image.titre"
+              :style="image.frame ? { aspectRatio: getFrameCss(image.frame) } : undefined"
+            />
 
             <button type="button" class="detail-back" aria-label="Retour" @click="retour">
               <ion-icon :icon="arrowBack" />
@@ -67,6 +72,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import ImageGrid from '@/components/ImageGrid.vue';
 import { useFavorites } from '@/composables/useFavorites';
 import { useRefresher } from '@/composables/useRefresher';
+import { getFrameCss } from '@/constants/imageFrames';
 import { getImage, getImages } from '@/services/api';
 import type { Image } from '@/types/images';
 import { formatDate } from '@/utils/date';
@@ -179,7 +185,7 @@ watch(
 .detail-image {
   display: block;
   width: 100%;
-  max-height: 520px;
+  height: auto;
   object-fit: cover;
 }
 
