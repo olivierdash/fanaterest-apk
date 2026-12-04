@@ -19,6 +19,7 @@ import {
   type DocumentSnapshot,
 } from 'firebase/firestore';
 
+import { DEFAULT_IMAGE_FRAME, type ImageFrame } from '@/constants/imageFrames';
 import { auth, db } from '@/firebase';
 import type { Image } from '@/types/images';
 
@@ -84,9 +85,15 @@ export interface NewImage {
   titre: string;
   description?: string;
   image: File;
+  frame?: ImageFrame;
 }
 
-export async function createImage({ titre, description = '', image }: NewImage): Promise<string> {
+export async function createImage({
+  titre,
+  description = '',
+  image,
+  frame = DEFAULT_IMAGE_FRAME,
+}: NewImage): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Vous devez être connecté');
@@ -101,6 +108,7 @@ export async function createImage({ titre, description = '', image }: NewImage):
     auteur: user.email ?? '',
     date: Date.now(),
     isFavorite: false,
+    frame,
   });
 
   return reference.id;

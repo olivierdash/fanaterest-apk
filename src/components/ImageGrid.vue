@@ -1,30 +1,39 @@
 <template>
-  <div class="images-grid" :class="`images-grid--${variant}`" :style="{ '--columns': columns }">
-    <article v-for="image in images" :key="image.id" class="image-card" @click="emit('select', image.id)">
-      <img :src="image.imageUrl" :alt="image.titre" loading="lazy" />
+  <div class="images-grid" :class="`images-grid--${variant}`">
+    <div v-for="(colonne, index) in colonnes" :key="index" class="images-column">
+      <article
+        v-for="image in colonne"
+        :key="image.id"
+        class="image-card"
+        :style="{ aspectRatio: getFrameCss(image.frame) }"
+        @click="emit('select', image.id)"
+      >
+        <img :src="image.imageUrl" :alt="image.titre" loading="lazy" />
 
-      <div v-if="variant === 'card'" class="image-overlay">
-        <button
-          type="button"
-          class="favorite-btn"
-          :class="{ 'is-favorite': estFavorite(image.id) }"
-          :aria-label="estFavorite(image.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'"
-          :aria-pressed="estFavorite(image.id)"
-          @click.stop="emit('toggle-favorite', image.id)"
-        >
-          <ion-icon :icon="estFavorite(image.id) ? heart : heartOutline" />
-        </button>
-      </div>
-    </article>
+        <div v-if="variant === 'card'" class="image-overlay">
+          <button
+            type="button"
+            class="favorite-btn"
+            :class="{ 'is-favorite': estFavorite(image.id) }"
+            :aria-label="estFavorite(image.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+            :aria-pressed="estFavorite(image.id)"
+            @click.stop="emit('toggle-favorite', image.id)"
+          >
+            <ion-icon :icon="estFavorite(image.id) ? heart : heartOutline" />
+          </button>
+        </div>
+      </article>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { IonIcon } from '@ionic/vue';
 import { heart, heartOutline } from 'ionicons/icons';
+import { computed } from 'vue';
 
+import { getFrameCss, getFrameRatio } from '@/constants/imageFrames';
 import type { Image } from '@/types/images';
-import { formatDate } from '@/utils/date';
 
 const props = withDefaults(
   defineProps<{
@@ -47,6 +56,27 @@ const emit = defineEmits<{
   'toggle-favorite': [id: string];
 }>();
 
+const colonnes = computed(() => {
+  const nombre = Math.max(1, Number.parseInt(props.columns, 10) || 1);
+  const resultat: Image[][] = Array.from({ length: nombre }, () => []);
+  const hauteurs = Array.from({ length: nombre }, () => 0);
+
+  for (const image of props.images) {
+    let cible = 0;
+
+    for (let index = 1; index < nombre; index += 1) {
+      if (hauteurs[index] < hauteurs[cible]) {
+        cible = index;
+      }
+    }
+
+    resultat[cible].push(image);
+    hauteurs[cible] += 1 / getFrameRatio(image.frame);
+  }
+
+  return resultat;
+});
+
 function estFavorite(imageId: string): boolean {
   return props.favoriteIds.includes(imageId);
 }
@@ -54,18 +84,31 @@ function estFavorite(imageId: string): boolean {
 
 <style scoped>
 .images-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
   width: 100%;
   max-width: var(--app-max-width);
   margin: 0 auto;
   padding: 8px 16px 104px;
+  box-sizing: border-box;
+}
+
+.images-column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .images-grid--thumb {
   gap: 8px;
   padding: 8px 16px 24px;
+}
+
+.images-grid--thumb .images-column {
+  gap: 8px;
 }
 
 .image-card {

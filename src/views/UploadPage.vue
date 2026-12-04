@@ -20,11 +20,13 @@
           type="button"
           class="photo-zone"
           :class="{ 'has-image': imagePreview }"
+          :style="photoZoneStyle"
           :aria-label="imagePreview ? 'Changer la photo' : 'Ajouter une photo'"
           @click="ouvrirChoixSource"
         >
           <template v-if="imagePreview">
             <img :src="imagePreview" alt="Aperçu de la photo sélectionnée" />
+            <span class="frame-badge">{{ cadreLabel }}</span>
             <span class="edit-photo" aria-hidden="true">
               <ion-icon :icon="pencilOutline" />
             </span>
@@ -33,6 +35,11 @@
             <ion-icon :icon="cameraOutline" class="photo-icon" aria-hidden="true" />
             <span class="photo-text">Ajouter une photo</span>
           </template>
+        </button>
+
+        <button v-if="imagePreview" type="button" class="recrop-btn" @click="ouvrirRecadrage">
+          <ion-icon :icon="cropOutline" aria-hidden="true" />
+          <span>Recadrer</span>
         </button>
 
         <div class="field">
@@ -74,6 +81,14 @@
         </button>
       </div>
     </ion-footer>
+
+    <ImageCropModal
+      :is-open="cropOuvert"
+      :source="photoSource"
+      :initial-frame="form.frame"
+      @cancel="annulerRecadrage"
+      @confirm="surRecadrage"
+    />
   </ion-page>
 </template>
 
@@ -90,21 +105,36 @@ import {
   actionSheetController,
   onIonViewWillEnter,
 } from '@ionic/vue';
-import { cameraOutline, close, imagesOutline, pencilOutline } from 'ionicons/icons';
-import { computed, nextTick, ref } from 'vue';
+import { cameraOutline, close, cropOutline, imagesOutline, pencilOutline } from 'ionicons/icons';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import ImageCropModal from '@/components/upload/ImageCropModal.vue';
+import { DEFAULT_IMAGE_FRAME, getImageFrame, type ImageFrame } from '@/constants/imageFrames';
 import { createImage, getCurrentUser } from '@/services/api';
 import type { ImageForm } from '@/types/images';
 
 const router = useRouter();
 
-const form = ref<ImageForm>({ title: '', description: '', image: null });
+const form = ref<ImageForm>({ title: '', description: '', image: null, frame: DEFAULT_IMAGE_FRAME });
 const isSubmitting = ref(false);
 const imagePreview = ref<string | null>(null);
+const photoSource = ref<string | null>(null);
+const sourceAvantRecadrage = ref<string | null>(null);
+const cropOuvert = ref(false);
 const erreur = ref('');
 const descriptionRef = ref<HTMLTextAreaElement | null>(null);
 
+const photoZoneStyle = computed(() => {
+  if (!imagePreview.value) return undefined;
+
+  const frame = getImageFrame(form.value.frame);
+  return {
+    aspectRatio: frame.css,
+    width: `min(100%, ${Math.round(320 * frame.ratio)}px)`,
+  };
+});
+const cadreLabel = computed(() => getImageFrame(form.value.frame).shortLabel);
 const peutPublier = computed(() => Boolean(form.value.image && form.value.title.trim()) && !isSubmitting.value);
 
 async function ouvrirChoixSource() {
@@ -137,20 +167,51 @@ async function choisirPhoto(source: CameraSource) {
   try {
     const photo = await Camera.getPhoto({
       quality: 90,
-      allowEditing: true,
+      allowEditing: false,
       resultType: CameraResultType.DataUrl,
       source,
     });
 
-    if (photo && photo.dataUrl) {
-      imagePreview.value = photo.dataUrl;
-      form.value.image = await fetch(photo.dataUrl)
-        .then((res) => res.blob())
-        .then((blob) => new File([blob], 'image.jpg', { type: blob.type }));
-      erreur.value = '';
-    }
+    if (!photo?.dataUrl) return;
+
+    sourceAvantRecadrage.value = photoSource.value;
+    photoSource.value = photo.dataUrl;
+    cropOuvert.value = true;
+    erreur.value = '';
   } catch (error) {
     console.error('Error picking image:', error);
+  }
+}
+
+function ouvrirRecadrage() {
+  if (!photoSource.value) return;
+
+  sourceAvantRecadrage.value = photoSource.value;
+  cropOuvert.value = true;
+}
+
+function annulerRecadrage() {
+  // Fermeture déjà prise en charge (ex. « did-dismiss » après « Utiliser » ou « Annuler »).
+  if (!cropOuvert.value) return;
+
+  cropOuvert.value = false;
+  photoSource.value = sourceAvantRecadrage.value;
+  sourceAvantRecadrage.value = null;
+}
+
+function surRecadrage({ file, frame }: { file: File; frame: ImageFrame }) {
+  revoquerApercu();
+  imagePreview.value = URL.createObjectURL(file);
+  form.value.image = file;
+  form.value.frame = frame;
+  cropOuvert.value = false;
+  sourceAvantRecadrage.value = null;
+  erreur.value = '';
+}
+
+function revoquerApercu() {
+  if (imagePreview.value?.startsWith('blob:')) {
+    URL.revokeObjectURL(imagePreview.value);
   }
 }
 
@@ -194,6 +255,7 @@ async function submitForm() {
       titre: form.value.title,
       description: form.value.description,
       image,
+      frame: form.value.frame,
     });
     resetForm();
     await router.replace({ name: 'Home' });
@@ -206,8 +268,12 @@ async function submitForm() {
 }
 
 function resetForm() {
-  form.value = { title: '', description: '', image: null };
+  revoquerApercu();
+  form.value = { title: '', description: '', image: null, frame: DEFAULT_IMAGE_FRAME };
   imagePreview.value = null;
+  photoSource.value = null;
+  sourceAvantRecadrage.value = null;
+  cropOuvert.value = false;
   erreur.value = '';
 
   nextTick(() => {
@@ -222,6 +288,8 @@ function fermer() {
     router.replace({ name: 'Home' });
   }
 }
+
+onBeforeUnmount(revoquerApercu);
 
 // La page peut rester en cache : on repart d'un formulaire vide à chaque entrée.
 onIonViewWillEnter(resetForm);
@@ -342,6 +410,8 @@ onIonViewWillEnter(resetForm);
 }
 
 .photo-zone.has-image {
+  align-self: center;
+  height: auto;
   border-color: transparent;
   background: var(--app-field);
 }
@@ -386,6 +456,49 @@ onIonViewWillEnter(resetForm);
 
 .edit-photo ion-icon {
   font-size: 18px;
+}
+
+.frame-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.recrop-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  margin-top: -4px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-primary);
+  font-family: var(--ion-font-family);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: var(--app-shadow-card);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.recrop-btn ion-icon {
+  font-size: 17px;
+}
+
+.recrop-btn:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
 }
 
 .field {
