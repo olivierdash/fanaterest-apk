@@ -79,7 +79,7 @@ async function seConnecter() {
 async function creerCompte() {
   try {
     await register(email.value, password.value);
-    message.value = 'Compte cree avec succes!';
+    await router.replace({ name: 'ProfileSetup' });
   } catch (erreur: any) {
     message.value = translateAuthError(erreur.code);
   }
@@ -91,19 +91,33 @@ async function creerCompte() {
   --background: var(--app-bg);
 }
 
+.login-content::part(scroll) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
 .login-screen {
   width: 100%;
   max-width: var(--app-max-width);
   margin: 0 auto;
-  padding-top: 8px;
+}
+
+.field-item {
+  margin-bottom: 24px;
+}
+
+.field-item :deep(.label-text-wrapper) {
+  margin-bottom: 12px;
 }
 
 .login-action {
-  margin: 8px 0 0;
+  margin: 16px 0 0;
 }
 
 .login-message {
-  margin: 16px 2px 0;
+  margin: 24px 2px 0;
   color: var(--app-text-body);
   font-size: 13px;
   font-weight: 500;

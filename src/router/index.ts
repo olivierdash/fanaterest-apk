@@ -7,12 +7,19 @@ import DetailPage from '@/views/DetailPage.vue';
 import HomePage from '@/views/HomePage.vue';
 import LoginPage from '@/views/LoginPage.vue';
 import ProfilePage from '@/views/ProfilePage.vue';
+import ProfileSetupPage from '@/views/ProfileSetupPage.vue';
 import TabsPage from '@/views/TabsPage.vue';
 import UploadPage from '@/views/UploadPage.vue';
 
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/tabs/home' },
   { path: '/login', name: 'Login', component: LoginPage },
+  {
+    path: '/profile-setup',
+    name: 'ProfileSetup',
+    component: ProfileSetupPage,
+    meta: { requiresAuth: true },
+  },
   {
     path: '/tabs/',
     component: TabsPage,

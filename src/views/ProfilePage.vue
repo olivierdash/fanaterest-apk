@@ -88,6 +88,15 @@
         </div>
       </div>
     </ion-content>
+
+    <EditProfileModal
+      :is-open="editOpen"
+      :display-name="userInfo.displayName"
+      :photo-url="userInfo.photoURL"
+      :initials="initiales"
+      @cancel="editOpen = false"
+      @saved="surProfilEnregistre"
+    />
   </ion-page>
 </template>
 
@@ -99,26 +108,18 @@ import {
   IonPage,
   IonRefresher,
   IonRefresherContent,
-  alertController,
   onIonViewWillEnter,
 } from '@ionic/vue';
 import { createOutline, logOutOutline } from 'ionicons/icons';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import EditProfileModal from '@/components/profile/EditProfileModal.vue';
 import ProfileCreationsPanel from '@/components/profile/ProfileCreationsPanel.vue';
 import ProfileFavoritesPanel from '@/components/profile/ProfileFavoritesPanel.vue';
 import { useProfileLibrary } from '@/composables/useProfileLibrary';
 import { useRefresher } from '@/composables/useRefresher';
-import {
-  getCurrentUser,
-  getCurrentUserInfo,
-  logout,
-  reloadCurrentUserInfo,
-  updateDisplayName,
-  type UserInfo,
-} from '@/services/api';
-import { notify } from '@/utils/notify';
+import { getCurrentUserInfo, logout, reloadCurrentUserInfo, type UserInfo } from '@/services/api';
 
 const router = useRouter();
 
@@ -161,39 +162,15 @@ function ouvrirFiche(id: string) {
   router.push({ name: 'Detail', params: { id } });
 }
 
-const openEditProfile = async () => {
-  const alert = await alertController.create({
-    header: 'Modifier le profil',
-    inputs: [
-      {
-        name: 'displayName',
-        type: 'text',
-        placeholder: 'Nom affiché',
-        value: getCurrentUser()?.displayName ?? '',
-      },
-    ],
-    buttons: [
-      { text: 'Annuler', role: 'cancel' },
-      {
-        text: 'Enregistrer',
-        handler: async (data) => {
-          if (!data.displayName || !getCurrentUser()) return false;
+const editOpen = ref(false);
 
-          try {
-            await updateDisplayName(data.displayName);
-            await rafraichirTout();
-            await notify('Profil mis à jour', { color: 'success' });
-            return true;
-          } catch (err: any) {
-            await notify('Erreur : ' + err.message, { color: 'danger', duration: 2500 });
-            return false;
-          }
-        },
-      },
-    ],
-  });
+function surProfilEnregistre() {
+  editOpen.value = false;
+  rafraichirTout();
+}
 
-  await alert.present();
+const openEditProfile = () => {
+  editOpen.value = true;
 };
 
 const handleLogout = async () => {

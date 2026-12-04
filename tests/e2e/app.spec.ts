@@ -14,6 +14,13 @@ test('protège les pages authentifiées', async ({ page }) => {
   await expect(page.locator('ion-title')).toHaveText('Connexion');
 });
 
+test('protège la configuration du profil', async ({ page }) => {
+  await page.goto('/profile-setup');
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('ion-title')).toHaveText('Connexion');
+});
+
 test('affiche le formulaire de connexion', async ({ page }) => {
   await page.goto('/login');
 
