@@ -6,30 +6,40 @@ import { auth } from '@/firebase';
 import DetailPage from '@/views/DetailPage.vue';
 import HomePage from '@/views/HomePage.vue';
 import LoginPage from '@/views/LoginPage.vue';
+import ProfilePage from '@/views/ProfilePage.vue';
+import TabsPage from '@/views/TabsPage.vue';
+import UploadPage from '@/views/UploadPage.vue';
 
 const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: '/tabs/home' },
+  { path: '/login', name: 'Login', component: LoginPage },
   {
-    path: '/home',
-    name: 'Home',
-    component: HomePage,
+    path: '/tabs/',
+    component: TabsPage,
     meta: { requiresAuth: true },
-  },
-  {
-    path: '/',
-    name: 'Login',
-    component: LoginPage,
-  },
-  {
-    path: '/upload',
-    name: 'Upload',
-    component: () => import('@/views/UploadPage.vue'),
-    meta: {requiresAuth : true},
+    children: [
+      { path: '', redirect: '/tabs/home' },
+      { path: 'home', name: 'Home', component: HomePage },
+      { path: 'search', name: 'Search', component: () => import('@/views/SearchPage.vue') },
+      { path: 'upload', name: 'Upload', component: UploadPage },
+      { path: 'profil', name: 'Profile', component: ProfilePage },
+      {
+        path: 'profil/created',
+        name: 'ProfileCreated',
+        component: () => import('@/views/ProfileCreatedPage.vue'),
+      },
+      {
+        path: 'profil/favorites',
+        name: 'ProfileFavorites',
+        component: () => import('@/views/ProfileFavoritesPage.vue'),
+      },
+    ],
   },
   {
     path: '/detail/:id',
     name: 'Detail',
     component: DetailPage,
-    meta: {requiresAuth : true},
+    meta: { requiresAuth: true },
   },
 ];
 
@@ -48,11 +58,16 @@ function getUser(): Promise<User | null> {
 }
 
 router.beforeEach(async (to) => {
-  if (to.meta.requiresAuth) {
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
+
+  if (requiresAuth) {
     const user = await getUser();
-    if (!user) {
-      return { name: 'Login' };
-    }
+    if (!user) return { name: 'Login' };
+  }
+
+  if (to.name === 'Login') {
+    const user = await getUser();
+    if (user) return { name: 'Home' };
   }
 });
 

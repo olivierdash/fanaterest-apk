@@ -1,27 +1,188 @@
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  updateDoc,
+  where,
+  type DocumentSnapshot,
+  type QueryConstraint,
+} from 'firebase/firestore';
+
+import { auth, db } from '@/firebase';
+import type { Image } from '@/types/images';
+
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
-
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
-
 const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
+const IMAGES_COLLECTION = 'images';
 
-export async function uploadImage(file: File): Promise<string> { 
-    if(!file) {
-        throw new Error("No file provided for upload.");
-    }
+/* ------------------------------- Cloudinary ------------------------------ */
 
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', UPLOAD_PRESET);
+export async function uploadImage(file: File): Promise<string> {
+  if (!file) {
+    throw new Error('No file provided for upload.');
+  }
 
-    const response = await fetch(CLOUDINARY_URL, {
-        method: 'POST',
-        body: formData,
-    });
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', UPLOAD_PRESET);
 
-    if (!response.ok) {
-        throw new Error(`Image upload failed with status: ${response.status}`);
-    }
+  const response = await fetch(CLOUDINARY_URL, {
+    method: 'POST',
+    body: formData,
+  });
 
-    const data = await response.json();
-    return data.secure_url;
+  if (!response.ok) {
+    throw new Error(`Image upload failed with status: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.secure_url;
+}
+
+/* --------------------------------- Images -------------------------------- */
+
+function toImage(snapshot: DocumentSnapshot): Image {
+  return {
+    id: snapshot.id,
+    ...(snapshot.data() as Omit<Image, 'id'>),
+  };
+}
+
+function sortByNewest(images: Image[]): Image[] {
+  return images.sort((a, b) => b.date - a.date);
+}
+
+export async function getImages(): Promise<Image[]> {
+  const snapshot = await getDocs(collection(db, IMAGES_COLLECTION));
+  return sortByNewest(snapshot.docs.map(toImage));
+}
+
+export async function getImagesByUser(userId: string, favoritesOnly = false): Promise<Image[]> {
+  const constraints: QueryConstraint[] = [where('userId', '==', userId)];
+  if (favoritesOnly) {
+    constraints.push(where('isFavorite', '==', true));
+  }
+
+  const snapshot = await getDocs(query(collection(db, IMAGES_COLLECTION), ...constraints));
+  return sortByNewest(snapshot.docs.map(toImage));
+}
+
+export async function getImage(id: string): Promise<Image | null> {
+  const snapshot = await getDoc(doc(db, IMAGES_COLLECTION, id));
+  return snapshot.exists() ? toImage(snapshot) : null;
+}
+
+export interface NewImage {
+  titre: string;
+  description?: string;
+  image: File;
+}
+
+export async function createImage({ titre, description = '', image }: NewImage): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Vous devez être connecté');
+  }
+
+  const imageUrl = await uploadImage(image);
+  const reference = await addDoc(collection(db, IMAGES_COLLECTION), {
+    titre,
+    description,
+    userId: user.uid,
+    imageUrl,
+    auteur: user.email ?? '',
+    date: Date.now(),
+    isFavorite: false,
+  });
+
+  return reference.id;
+}
+
+export async function setFavorite(id: string, isFavorite: boolean): Promise<void> {
+  await updateDoc(doc(db, IMAGES_COLLECTION, id), { isFavorite });
+}
+
+/* ---------------------------------- Auth --------------------------------- */
+
+export interface UserInfo {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string | null;
+  creationTime: string | null;
+}
+
+function toUserInfo(user: User): UserInfo {
+  return {
+    uid: user.uid,
+    email: user.email ?? 'Inconnu',
+    displayName: user.displayName || user.email?.split('@')[0] || 'Utilisateur',
+    photoURL: user.photoURL ?? null,
+    creationTime: user.metadata.creationTime ?? null,
+  };
+}
+
+export function getCurrentUser(): User | null {
+  return auth.currentUser;
+}
+
+export function getCurrentUserInfo(): UserInfo | null {
+  return auth.currentUser ? toUserInfo(auth.currentUser) : null;
+}
+
+export async function reloadCurrentUserInfo(): Promise<UserInfo | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+
+  await user.reload();
+  return toUserInfo(user);
+}
+
+export async function login(email: string, password: string): Promise<void> {
+  await signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function register(email: string, password: string): Promise<void> {
+  await createUserWithEmailAndPassword(auth, email, password);
+}
+
+export async function logout(): Promise<void> {
+  await signOut(auth);
+}
+
+export async function updateDisplayName(displayName: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Vous devez être connecté');
+  }
+
+  await updateProfile(user, { displayName });
+}
+
+export function translateAuthError(code: string): string {
+  switch (code) {
+    case 'auth/invalid-credential':
+      return 'Email ou mot de passe incorrect';
+    case 'auth/invalid-email':
+      return 'Adresse email invalide';
+    case 'auth/weak-password':
+      return 'Mot de passe trop court (6 caractères minimum)';
+    case 'auth/email-already-in-use':
+      return 'Cet email est déjà utilisé';
+    case 'auth/network-request-failed':
+      return 'Problème de connexion Internet';
+    default:
+      return 'Une erreur est survenue (' + code + ')';
+  }
 }
