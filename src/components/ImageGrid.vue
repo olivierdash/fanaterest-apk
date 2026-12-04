@@ -4,11 +4,6 @@
       <img :src="image.imageUrl" :alt="image.titre" loading="lazy" />
 
       <div v-if="variant === 'card'" class="image-overlay">
-        <div class="image-meta">
-          <h2>{{ image.titre }}</h2>
-          <p>{{ meta === 'date' ? formatDate(image.date) : image.auteur || 'Anonyme' }}</p>
-        </div>
-
         <button
           type="button"
           class="favorite-btn"
@@ -111,32 +106,6 @@ function estFavorite(imageId: string): boolean {
   padding: 36px 10px 10px;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 100%);
   color: #ffffff;
-}
-
-.image-meta {
-  min-width: 0;
-}
-
-.image-meta h2 {
-  margin: 0;
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.image-meta p {
-  margin: 2px 0 0;
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .favorite-btn {
