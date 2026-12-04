@@ -1,3 +1,4 @@
+import '@fontsource-variable/inter';
 import { defineCustomElements } from '@ionic/pwa-elements/loader';
 import { IonicVue } from '@ionic/vue';
 import { createApp } from 'vue';
@@ -34,6 +35,9 @@ import '@ionic/vue/css/palettes/dark.system.css';
 
 /* Theme variables */
 import './theme/variables.css';
+
+/* Global design system styles */
+import './theme/app.css';
 
 const app = createApp(App).use(IonicVue).use(router);
 

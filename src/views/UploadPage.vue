@@ -1,85 +1,110 @@
 <template>
   <ion-page>
-    <ion-header>
+    <ion-header class="upload-header">
       <ion-toolbar>
-        <ion-title>Uploader une image</ion-title>
-        <ion-buttons slot="end">
-          <ion-button @click="router.back()">Fermer</ion-button>
-        </ion-buttons>
+        <div class="upload-header-inner">
+          <button type="button" class="close-btn" aria-label="Fermer" @click="fermer">
+            <ion-icon :icon="close" />
+          </button>
+
+          <h1 class="upload-title">Nouvelle entrée</h1>
+
+          <span class="header-spacer" aria-hidden="true" />
+        </div>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content class="ion-padding">
-      <form @submit.prevent="submitForm">
-        <ion-item>
-          <ion-label position="stacked">Titre</ion-label>
-          <ion-input v-model.trim="form.title" type="text" placeholder="Entrez un titre"></ion-input>
-        </ion-item>
-        <ion-item>
-          <ion-label position="stacked">Description</ion-label>
-          <ion-textarea v-model="form.description" placeholder="Entrez une description" :rows="4" auto-grow>
-          </ion-textarea>
-        </ion-item>
+    <ion-content class="upload-content">
+      <form id="upload-form" class="upload-screen" @submit.prevent="submitForm">
+        <button
+          type="button"
+          class="photo-zone"
+          :class="{ 'has-image': imagePreview }"
+          :aria-label="imagePreview ? 'Changer la photo' : 'Ajouter une photo'"
+          @click="pickImage"
+        >
+          <template v-if="imagePreview">
+            <img :src="imagePreview" alt="Aperçu de la photo sélectionnée" />
+            <span class="edit-photo" aria-hidden="true">
+              <ion-icon :icon="pencilOutline" />
+            </span>
+          </template>
+          <template v-else>
+            <ion-icon :icon="cameraOutline" class="photo-icon" aria-hidden="true" />
+            <span class="photo-text">Ajouter une photo</span>
+          </template>
+        </button>
 
-        <ion-item lines="none">
-          <ion-label position="stacked">Image</ion-label>
-        </ion-item>
-
-        <div class="image-upload">
-          <div v-if="imagePreview" class="preview">
-            <img :src="imagePreview" alt="" />
-            <ion-button fill="clear" color="danger" size="small" @click="removeImage">
-              <ion-icon :icon="trashOutline"></ion-icon>
-            </ion-button>
-          </div>
-
-          <ion-button expand="block" fill="outline" @click="pickImage">
-            <ion-icon slot="start" :icon="cameraOutline" />Choisir une image
-          </ion-button>
+        <div class="field">
+          <label for="upload-title" class="field-label">Titre</label>
+          <input
+            id="upload-title"
+            v-model.trim="form.title"
+            class="field-control title-input"
+            type="text"
+            placeholder="Donnez un titre à votre photo"
+            autocomplete="off"
+          />
         </div>
-        <ion-text v-if="erreur" color="danger">
-          <p>{{ erreur }}</p>
-        </ion-text>
-        <ion-button expand="block" type="submit" class="ion-margin-top">
-          <ion-spinner v-if="isSubmitting" name="crescent"></ion-spinner>
-          <span v-else>Enregistrer</span>
-        </ion-button>
+
+        <div class="field">
+          <label for="upload-description" class="field-label">Description</label>
+          <textarea
+            id="upload-description"
+            ref="descriptionRef"
+            v-model="form.description"
+            class="field-control description-input"
+            rows="4"
+            maxlength="500"
+            placeholder="Racontez l'histoire de cette photo..."
+            @input="autoGrow"
+          />
+          <span class="counter">{{ form.description.length }} / 500</span>
+        </div>
+
+        <p v-if="erreur" class="error">{{ erreur }}</p>
       </form>
     </ion-content>
+
+    <ion-footer class="upload-footer">
+      <div class="upload-footer-inner">
+        <button type="submit" form="upload-form" class="publish-btn" :disabled="!peutPublier" :aria-busy="isSubmitting">
+          <ion-spinner v-if="isSubmitting" name="crescent" />
+          <span v-else>Publier</span>
+        </button>
+      </div>
+    </ion-footer>
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import {
-  IonButton,
-  IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
   IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
   IonPage,
   IonSpinner,
-  IonText,
-  IonTextarea,
-  IonTitle,
   IonToolbar,
   onIonViewWillEnter,
 } from '@ionic/vue';
-import { cameraOutline, trashOutline } from 'ionicons/icons';
-import { ref } from 'vue';
+import { cameraOutline, close, pencilOutline } from 'ionicons/icons';
+import { computed, nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { createImage, getCurrentUser } from '@/services/api';
-import type { ImageForm } from '@/types/pinterest';
+import type { ImageForm } from '@/types/images';
+
+const router = useRouter();
 
 const form = ref<ImageForm>({ title: '', description: '', image: null });
 const isSubmitting = ref(false);
 const imagePreview = ref<string | null>(null);
 const erreur = ref('');
-const router = useRouter();
+const descriptionRef = ref<HTMLTextAreaElement | null>(null);
+
+const peutPublier = computed(() => Boolean(form.value.image && form.value.title.trim()) && !isSubmitting.value);
 
 async function pickImage() {
   try {
@@ -95,10 +120,19 @@ async function pickImage() {
       form.value.image = await fetch(photo.dataUrl)
         .then((res) => res.blob())
         .then((blob) => new File([blob], 'image.jpg', { type: blob.type }));
+      erreur.value = '';
     }
   } catch (error) {
     console.error('Error picking image:', error);
   }
+}
+
+function autoGrow() {
+  const textarea = descriptionRef.value;
+  if (!textarea) return;
+
+  textarea.style.height = 'auto';
+  textarea.style.height = `${Math.max(120, textarea.scrollHeight + 3)}px`;
 }
 
 async function submitForm() {
@@ -144,15 +178,22 @@ async function submitForm() {
   }
 }
 
-function removeImage() {
-  form.value.image = null;
-  imagePreview.value = null;
-}
-
 function resetForm() {
   form.value = { title: '', description: '', image: null };
   imagePreview.value = null;
   erreur.value = '';
+
+  nextTick(() => {
+    if (descriptionRef.value) descriptionRef.value.style.height = '';
+  });
+}
+
+function fermer() {
+  if (window.history.state?.back) {
+    router.back();
+  } else {
+    router.replace({ name: 'Home' });
+  }
 }
 
 // La page peut rester en cache : on repart d'un formulaire vide à chaque entrée.
@@ -160,27 +201,294 @@ onIonViewWillEnter(resetForm);
 </script>
 
 <style scoped>
-.image-upload {
-  margin: 12px 0;
+.upload-content {
+  --background: var(--app-bg);
 }
 
-.preview {
-  position: relative;
-  display: inline-block;
+.upload-header {
+  box-shadow: none;
 }
 
-.preview img {
+.upload-header ion-toolbar {
+  --background: var(--app-bg);
+  --border-width: 0;
+  --padding-start: 0;
+  --padding-end: 0;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
+  --min-height: 0;
+}
+
+.upload-header-inner {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
   width: 100%;
-  max-height: 240px;
-  object-fit: cover;
-  border-radius: 8px;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  padding: 0 16px;
+  box-sizing: border-box;
 }
 
-.preview ion-button {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  background: rgba(0, 0, 0, 0.5);
+.close-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
+  background: var(--app-field);
+  color: var(--app-text-body);
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.close-btn:hover,
+.close-btn:focus-visible {
+  background: var(--app-border);
+  color: var(--app-text-primary);
+}
+
+.close-btn ion-icon {
+  font-size: 22px;
+}
+
+.upload-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--app-text-primary);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-spacer {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.upload-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+  box-sizing: border-box;
+}
+
+.photo-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 240px;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--app-border);
+  border-radius: 24px;
+  background: var(--app-field);
+  color: var(--app-text-muted);
+  font-family: var(--ion-font-family);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.photo-zone:hover,
+.photo-zone:focus-visible {
+  background: var(--app-border);
+}
+
+.photo-zone.has-image {
+  border-color: transparent;
+  background: var(--app-field);
+}
+
+.photo-zone.has-image:hover,
+.photo-zone.has-image:focus-visible {
+  background: var(--app-field);
+}
+
+.photo-zone img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-icon {
+  font-size: 40px;
+}
+
+.photo-text {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.edit-photo {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--app-text-primary);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.edit-photo ion-icon {
+  font-size: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-label {
+  padding-left: 2px;
+  color: var(--app-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.field-control {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--app-field);
+  color: var(--app-text-primary);
+  font-family: var(--ion-font-family);
+  font-size: 15px;
+  font-weight: 400;
+  outline: 0;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.field-control::placeholder {
+  color: var(--app-text-muted);
+}
+
+.field-control:focus {
+  border-color: var(--app-primary);
+  background: var(--app-surface);
+  box-shadow: 0 0 0 3px rgba(91, 76, 219, 0.12);
+}
+
+.title-input {
+  height: 52px;
+  padding: 0 14px;
+}
+
+.description-input {
+  min-height: 120px;
+  padding: 14px;
+  overflow: hidden;
+  line-height: 1.5;
+  resize: none;
+}
+
+.counter {
+  align-self: flex-end;
+  color: var(--app-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.error {
+  margin: 0;
+  color: var(--ion-color-danger);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.upload-footer {
+  background: var(--app-bg);
+  box-shadow: none;
+}
+
+.upload-footer::before {
+  display: none;
+}
+
+.upload-footer-inner {
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  padding: 12px 16px 16px;
+  box-sizing: border-box;
+}
+
+.publish-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--app-field);
+  color: var(--app-text-muted);
+  font-family: var(--ion-font-family);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: not-allowed;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.18s ease;
+}
+
+.publish-btn:not(:disabled) {
+  background: var(--app-primary);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(91, 76, 219, 0.24);
+  cursor: pointer;
+}
+
+.publish-btn:not(:disabled):hover,
+.publish-btn:not(:disabled):focus-visible {
+  background: var(--ion-color-primary-shade);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .close-btn,
+  .photo-zone,
+  .field-control,
+  .publish-btn {
+    transition: none;
+  }
 }
 </style>

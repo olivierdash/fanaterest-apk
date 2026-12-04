@@ -5,16 +5,32 @@
         <ion-title>Connexion</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
-      <ion-item>
-        <ion-input v-model="email" type="email" label="Entrer votre email" label-placement="floating" />
-      </ion-item>
-      <ion-item>
-        <ion-input v-model="password" type="password" label="Entrer votre mot de passe" label-placement="floating" />
-      </ion-item>
-      <ion-button expand="block" class="ion-margin-top" @click="seConnecter"> Se connecter </ion-button>
-      <ion-button expand="block" fill="outline" @click="creerCompte"> Nouveau compte </ion-button>
-      <p v-if="message">{{ message }}</p>
+    <ion-content class="ion-padding login-content">
+      <div class="login-screen">
+        <ion-item class="field-item">
+          <ion-input
+            v-model="email"
+            type="email"
+            label="Entrer votre email"
+            label-placement="stacked"
+            autocomplete="email"
+          />
+        </ion-item>
+        <ion-item class="field-item">
+          <ion-input
+            v-model="password"
+            type="password"
+            label="Entrer votre mot de passe"
+            label-placement="stacked"
+            autocomplete="current-password"
+          />
+        </ion-item>
+
+        <ion-button expand="block" class="btn-primary login-action" @click="seConnecter"> Se connecter </ion-button>
+        <ion-button expand="block" class="btn-coral login-action" @click="creerCompte"> Nouveau compte </ion-button>
+
+        <p v-if="message" class="login-message" role="status">{{ message }}</p>
+      </div>
     </ion-content>
   </ion-page>
 </template>
@@ -48,13 +64,12 @@ function resetForm() {
   message.value = '';
 }
 
-// La page peut être mise en cache : on efface les identifiants à chaque entrée.
 onIonViewWillEnter(resetForm);
 
 async function seConnecter() {
   try {
     await login(email.value, password.value);
-    message.value = 'Connexion reussie entant que: ' + email.value;
+    message.value = 'Connexion reussie en tant que: ' + email.value;
     router.push({ name: 'Home' });
   } catch (erreur: any) {
     message.value = translateAuthError(erreur.code);
@@ -70,3 +85,27 @@ async function creerCompte() {
   }
 }
 </script>
+
+<style scoped>
+.login-content {
+  --background: var(--app-bg);
+}
+
+.login-screen {
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  padding-top: 8px;
+}
+
+.login-action {
+  margin: 8px 0 0;
+}
+
+.login-message {
+  margin: 16px 2px 0;
+  color: var(--app-text-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+</style>

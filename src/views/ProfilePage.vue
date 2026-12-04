@@ -1,20 +1,33 @@
 <template>
   <ion-page>
-    <ion-content>
+    <ion-content class="profile-content">
       <ion-refresher slot="fixed" @ionRefresh="actualiser">
         <ion-refresher-content />
       </ion-refresher>
 
-      <div class="profile-header">
-        <ion-avatar class="profile-avatar">
-          <img v-if="userInfo.photoURL" :src="userInfo.photoURL" alt="Photo de profil" />
-          <ion-icon v-else :icon="personOutline" class="default-avatar" />
-        </ion-avatar>
+      <div class="profile-page">
+        <header class="profile-header">
+          <button type="button" class="logout-btn" aria-label="Se déconnecter" @click="handleLogout">
+            <ion-icon :icon="logOutOutline" />
+          </button>
 
-        <h2 class="profile-name">{{ userInfo.displayName }}</h2>
-        <p class="profile-email">{{ userInfo.email }}</p>
+          <button type="button" class="avatar-button" aria-label="Modifier le profil" @click="openEditProfile">
+            <ion-avatar class="profile-avatar">
+              <img v-if="userInfo.photoURL" :src="userInfo.photoURL" alt="Photo de profil" />
+              <span v-else class="avatar-initials">{{ initiales }}</span>
+            </ion-avatar>
+          </button>
 
-        <div class="profile-stats">
+          <h1 class="profile-name">{{ userInfo.displayName }}</h1>
+          <p class="profile-email">{{ userInfo.email }}</p>
+
+          <button type="button" class="edit-btn" @click="openEditProfile">
+            <ion-icon :icon="createOutline" aria-hidden="true" />
+            <span>Modifier le profil</span>
+          </button>
+        </header>
+
+        <section class="stats-card" aria-label="Statistiques du profil">
           <div class="stat">
             <strong>{{ totalImages }}</strong>
             <span>Entrées</span>
@@ -23,42 +36,57 @@
             <strong>{{ totalFavoris }}</strong>
             <span>Favoris</span>
           </div>
-          <div class="stat">
-            <strong>{{ memberSince }}</strong>
-            <span>Membre</span>
-          </div>
+        </section>
+
+        <div class="profile-tabs" role="tablist" aria-label="Contenus du profil">
+          <button
+            id="tab-creations"
+            type="button"
+            role="tab"
+            class="profile-tab"
+            :class="{ 'is-active': ongletActif === 'creations' }"
+            :aria-selected="ongletActif === 'creations'"
+            :tabindex="ongletActif === 'creations' ? 0 : -1"
+            aria-controls="panel-creations"
+            @click="ongletActif = 'creations'"
+          >
+            Créations
+          </button>
+          <button
+            id="tab-favoris"
+            type="button"
+            role="tab"
+            class="profile-tab"
+            :class="{ 'is-active': ongletActif === 'favoris' }"
+            :aria-selected="ongletActif === 'favoris'"
+            :tabindex="ongletActif === 'favoris' ? 0 : -1"
+            aria-controls="panel-favoris"
+            @click="ongletActif = 'favoris'"
+          >
+            Favoris
+          </button>
         </div>
 
-        <ion-button expand="block" fill="outline" class="edit-btn" @click="openEditProfile">
-          <ion-icon :icon="createOutline" slot="start" />
-          Modifier le profil
-        </ion-button>
+        <div v-if="ongletActif === 'creations'" id="panel-creations" role="tabpanel" aria-labelledby="tab-creations">
+          <ProfileCreationsPanel
+            :images="creations"
+            :favorite-ids="favoriteIds"
+            :loading="chargement"
+            @select="ouvrirFiche"
+            @toggle-favorite="basculer"
+          />
+        </div>
+
+        <div v-else id="panel-favoris" role="tabpanel" aria-labelledby="tab-favoris">
+          <ProfileFavoritesPanel
+            :images="favoris"
+            :favorite-ids="favoriteIds"
+            :loading="chargement"
+            @select="ouvrirFiche"
+            @toggle-favorite="basculer"
+          />
+        </div>
       </div>
-
-      <ion-list lines="full" class="nav-list">
-        <ion-item button router-link="/tabs/profil/created" detail>
-          <ion-icon :icon="gridOutline" slot="start" color="primary" />
-          <ion-label>
-            <h3>Mes créations</h3>
-            <p>{{ totalImages }} entrée{{ totalImages > 1 ? 's' : '' }}</p>
-          </ion-label>
-        </ion-item>
-
-        <ion-item button router-link="/tabs/profil/favorites" detail>
-          <ion-icon :icon="heartOutline" slot="start" color="danger" />
-          <ion-label>
-            <h3>Mes favoris</h3>
-            <p>{{ totalFavoris }} favori{{ totalFavoris > 1 ? 's' : '' }}</p>
-          </ion-label>
-        </ion-item>
-
-        <ion-item button @click="handleLogout">
-          <ion-icon :icon="logOutOutline" slot="start" color="medium" />
-          <ion-label>
-            <h3>Se déconnecter</h3>
-          </ion-label>
-        </ion-item>
-      </ion-list>
     </ion-content>
   </ion-page>
 </template>
@@ -66,33 +94,30 @@
 <script setup lang="ts">
 import {
   IonAvatar,
-  IonButton,
   IonContent,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
   IonPage,
   IonRefresher,
   IonRefresherContent,
   alertController,
   onIonViewWillEnter,
 } from '@ionic/vue';
-import { createOutline, gridOutline, heartOutline, logOutOutline, personOutline } from 'ionicons/icons';
+import { createOutline, logOutOutline } from 'ionicons/icons';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import ProfileCreationsPanel from '@/components/profile/ProfileCreationsPanel.vue';
+import ProfileFavoritesPanel from '@/components/profile/ProfileFavoritesPanel.vue';
+import { useProfileLibrary } from '@/composables/useProfileLibrary';
 import { useRefresher } from '@/composables/useRefresher';
 import {
   getCurrentUser,
   getCurrentUserInfo,
-  getImagesByUser,
   logout,
   reloadCurrentUserInfo,
   updateDisplayName,
   type UserInfo,
 } from '@/services/api';
-import { formatMonthYear } from '@/utils/date';
 import { notify } from '@/utils/notify';
 
 const router = useRouter();
@@ -106,29 +131,24 @@ const DEFAULT_USER: UserInfo = {
 };
 
 const userInfo = ref<UserInfo>(getCurrentUserInfo() ?? DEFAULT_USER);
-const totalImages = ref(0);
-const totalFavoris = ref(0);
+const ongletActif = ref<'creations' | 'favoris'>('creations');
 
-const memberSince = computed(() => formatMonthYear(userInfo.value.creationTime));
+const { creations, favoris, favoriteIds, chargement, totalImages, totalFavoris, charger, basculer } =
+  useProfileLibrary();
 
-async function chargerCompteurs() {
-  const user = getCurrentUser();
-  if (!user) {
-    totalImages.value = 0;
-    totalFavoris.value = 0;
-    return;
-  }
+const initiales = computed(() => {
+  const name = userInfo.value.displayName?.trim() || userInfo.value.email?.trim();
+  if (!name) return '?';
 
-  const images = await getImagesByUser(user.uid);
-  totalImages.value = images.length;
-  totalFavoris.value = images.filter((image) => image.isFavorite === true).length;
-}
+  const parts = name.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+});
 
 async function rafraichirTout() {
-  const info = await reloadCurrentUserInfo();
+  const [info] = await Promise.all([reloadCurrentUserInfo(), charger()]);
   if (info) userInfo.value = info;
-
-  await chargerCompteurs();
 }
 
 const actualiser = useRefresher(rafraichirTout);
@@ -136,6 +156,10 @@ const actualiser = useRefresher(rafraichirTout);
 onIonViewWillEnter(() => {
   rafraichirTout();
 });
+
+function ouvrirFiche(id: string) {
+  router.push({ name: 'Detail', params: { id } });
+}
 
 const openEditProfile = async () => {
   const alert = await alertController.create({
@@ -179,67 +203,212 @@ const handleLogout = async () => {
 </script>
 
 <style scoped>
+.profile-content {
+  --background: var(--app-bg);
+}
+
+.profile-page {
+  --profile-tint: #e4dfff;
+
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 16px 32px;
+  box-sizing: border-box;
+}
+
 .profile-header {
-  padding: 24px 16px 8px;
-  text-align: center;
-}
-.profile-avatar {
-  width: 110px;
-  height: 110px;
-  margin: 0 auto 12px;
-  background: var(--ion-color-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--ion-color-light-shade);
-}
-.default-avatar {
-  font-size: 64px;
-  color: var(--ion-color-medium);
-}
-.profile-name {
-  font-size: 20px;
-  font-weight: 700;
-  margin: 4px 0 2px;
-}
-.profile-email {
-  font-size: 14px;
-  color: var(--ion-color-medium);
-  margin: 0 0 16px;
-}
-.profile-stats {
-  display: flex;
-  justify-content: center;
-  gap: 36px;
-  margin: 16px 0 20px;
-}
-.stat {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: 24px 0 8px;
+  text-align: center;
 }
-.stat strong {
-  font-size: 18px;
+
+.logout-btn {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--app-text-muted);
+  opacity: 0.65;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.logout-btn:hover,
+.logout-btn:focus-visible {
+  background: var(--app-field);
+  opacity: 1;
+}
+
+.logout-btn ion-icon {
+  font-size: 22px;
+}
+
+.avatar-button {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.profile-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 110px;
+  height: 110px;
+  border: 3px solid var(--app-primary-light);
+  box-shadow: var(--app-shadow-card);
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-name {
+  margin: 0;
+  color: var(--app-text-primary);
+  font-size: 24px;
   font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
-.stat span {
-  font-size: 12px;
-  color: var(--ion-color-medium);
-  margin-top: 2px;
+
+.profile-email {
+  margin: 4px 0 0;
+  color: var(--app-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
+
 .edit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
   max-width: 320px;
-  margin: 0 auto;
-}
-.nav-list {
-  margin-top: 16px;
-}
-.nav-list h3 {
-  font-size: 16px;
+  height: 44px;
+  margin-top: 18px;
+  padding: 0 16px;
+  border: 1.5px solid var(--app-primary);
+  border-radius: var(--app-radius-pill);
+  background: var(--app-surface);
+  color: var(--app-primary);
+  font-family: var(--ion-font-family);
+  font-size: 15px;
   font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease;
 }
-.nav-list p {
-  font-size: 13px;
-  color: var(--ion-color-medium);
+
+.edit-btn:hover,
+.edit-btn:focus-visible {
+  background: var(--profile-tint);
+}
+
+.edit-btn ion-icon {
+  font-size: 18px;
+}
+
+.stats-card {
+  display: flex;
+  align-items: stretch;
+  margin: 18px 0 20px;
+  padding: 16px 0;
+  border-radius: var(--app-radius-lg);
+  background: var(--app-surface);
+  box-shadow: var(--app-shadow-card);
+}
+
+.stat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--app-border);
+}
+
+.stat strong {
+  color: var(--app-primary);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat span {
+  color: var(--app-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.profile-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--app-border);
+}
+
+.profile-tab {
+  position: relative;
+  padding: 12px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--app-text-muted);
+  font-family: var(--ion-font-family);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.profile-tab.is-active {
+  color: var(--app-primary);
+}
+
+.profile-tab.is-active::after {
+  content: '';
+  position: absolute;
+  right: 18%;
+  bottom: -1px;
+  left: 18%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--app-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  .profile-page {
+    --profile-tint: rgba(139, 124, 255, 0.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logout-btn,
+  .edit-btn,
+  .profile-tab {
+    transition: none;
+  }
 }
 </style>

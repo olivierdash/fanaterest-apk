@@ -8,3 +8,9 @@ export interface Image {
   auteur: string;
   date: number;
 }
+
+export interface ImageForm {
+  title: string;
+  description: string;
+  image: File | null;
+}
