@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    // Chaque utilisateur ne peut lire et modifier que son propre document.
+    match /users/{userId} {
+      allow get, create, update, delete: if isSelf(userId);
+    }
+
+    // Toutes les photos restent visibles aux utilisateurs connectés.
+    // Seul le propriétaire d'une photo peut la modifier ou la supprimer.
+    match /images/{imageId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+  }
+}

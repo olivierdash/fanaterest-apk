@@ -9,16 +9,20 @@
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
+    <ion-content class="profile-content">
       <ion-refresher slot="fixed" @ionRefresh="actualiser">
         <ion-refresher-content />
       </ion-refresher>
 
-      <ImageGrid v-if="images.length > 0" :images="images" columns="4" variant="thumb" @select="ouvrirFiche" />
-      <EmptyState v-else-if="!chargement" :icon="imagesOutline" message="Aucune entrée créée">
-        <ion-button fill="clear" router-link="/tabs/upload"> Créer ma première entrée </ion-button>
-      </EmptyState>
-      <EmptyState v-else loading />
+      <div class="panel-container">
+        <ProfileCreationsPanel
+          :images="images"
+          :favorite-ids="favoriteIds"
+          :loading="chargement"
+          @select="ouvrirFiche"
+          @toggle-favorite="basculer"
+        />
+      </div>
     </ion-content>
   </ion-page>
 </template>
@@ -26,7 +30,6 @@
 <script setup lang="ts">
 import {
   IonBackButton,
-  IonButton,
   IonButtons,
   IonContent,
   IonHeader,
@@ -36,22 +39,41 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/vue';
-import { imagesOutline } from 'ionicons/icons';
 import { useRouter } from 'vue-router';
 
-import EmptyState from '@/components/EmptyState.vue';
-import ImageGrid from '@/components/ImageGrid.vue';
+import ProfileCreationsPanel from '@/components/profile/ProfileCreationsPanel.vue';
+import { useFavorites } from '@/composables/useFavorites';
 import { useImages } from '@/composables/useImages';
+import { useRefresher } from '@/composables/useRefresher';
 import { getCurrentUser, getImagesByUser } from '@/services/api';
 
 const router = useRouter();
 
-const { images, chargement, actualiser } = useImages(async () => {
+const { images, chargement, charger } = useImages(async () => {
   const user = getCurrentUser();
   return user ? getImagesByUser(user.uid) : [];
+});
+const { favoriteIds, charger: chargerFavoris, basculer } = useFavorites();
+
+const actualiser = useRefresher(async () => {
+  await Promise.all([charger(), chargerFavoris()]);
 });
 
 function ouvrirFiche(id: string) {
   router.push({ name: 'Detail', params: { id } });
 }
 </script>
+
+<style scoped>
+.profile-content {
+  --background: var(--app-bg);
+}
+
+.panel-container {
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  padding: 4px 16px 24px;
+  box-sizing: border-box;
+}
+</style>

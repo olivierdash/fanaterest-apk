@@ -26,19 +26,27 @@ withDefaults(
 
 <style scoped>
 .empty-state {
-  padding: 60px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 48px 24px;
   text-align: center;
-  color: var(--ion-color-medium);
+  color: var(--app-text-muted);
 }
 
 .empty-state ion-icon {
-  font-size: 64px;
   margin-bottom: 12px;
-  opacity: 0.5;
+  color: var(--app-text-muted);
+  font-size: 56px;
+  opacity: 0.55;
 }
 
 .empty-state p {
   margin: 4px 0;
+  color: var(--app-text-body);
   font-size: 15px;
+  line-height: 1.5;
 }
 </style>

@@ -7,15 +7,16 @@ import {
 } from 'firebase/auth';
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
   doc,
   getDoc,
   getDocs,
   query,
-  updateDoc,
+  setDoc,
   where,
   type DocumentSnapshot,
-  type QueryConstraint,
 } from 'firebase/firestore';
 
 import { auth, db } from '@/firebase';
@@ -25,6 +26,7 @@ const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
 const IMAGES_COLLECTION = 'images';
+const USERS_COLLECTION = 'users';
 
 /* ------------------------------- Cloudinary ------------------------------ */
 
@@ -68,13 +70,8 @@ export async function getImages(): Promise<Image[]> {
   return sortByNewest(snapshot.docs.map(toImage));
 }
 
-export async function getImagesByUser(userId: string, favoritesOnly = false): Promise<Image[]> {
-  const constraints: QueryConstraint[] = [where('userId', '==', userId)];
-  if (favoritesOnly) {
-    constraints.push(where('isFavorite', '==', true));
-  }
-
-  const snapshot = await getDocs(query(collection(db, IMAGES_COLLECTION), ...constraints));
+export async function getImagesByUser(userId: string): Promise<Image[]> {
+  const snapshot = await getDocs(query(collection(db, IMAGES_COLLECTION), where('userId', '==', userId)));
   return sortByNewest(snapshot.docs.map(toImage));
 }
 
@@ -109,8 +106,50 @@ export async function createImage({ titre, description = '', image }: NewImage):
   return reference.id;
 }
 
-export async function setFavorite(id: string, isFavorite: boolean): Promise<void> {
-  await updateDoc(doc(db, IMAGES_COLLECTION, id), { isFavorite });
+/* -------------------------------- Favoris -------------------------------- */
+
+function readFavoriteIds(snapshot: DocumentSnapshot): string[] | null {
+  const data = snapshot.data();
+  if (!data || !Array.isArray(data.favoriteImageIds)) return null;
+
+  return [...new Set(data.favoriteImageIds.filter((id): id is string => typeof id === 'string' && id.length > 0))];
+}
+
+export async function getUserFavoriteIds(userId: string): Promise<string[]> {
+  const reference = doc(db, USERS_COLLECTION, userId);
+  const snapshot = await getDoc(reference);
+  const stored = snapshot.exists() ? readFavoriteIds(snapshot) : null;
+
+  if (stored) return stored;
+
+  // Migration douce des anciens favoris enregistrés directement sur les images.
+  const legacy = await getDocs(query(collection(db, IMAGES_COLLECTION), where('userId', '==', userId)));
+  const migrated = [...new Set(legacy.docs.filter((item) => item.data().isFavorite === true).map((item) => item.id))];
+
+  await setDoc(reference, { favoriteImageIds: migrated }, { merge: true });
+  return migrated;
+}
+
+export async function toggleFavorite(userId: string, imageId: string): Promise<boolean> {
+  const favorites = await getUserFavoriteIds(userId);
+  const isFavorite = !favorites.includes(imageId);
+
+  await setDoc(
+    doc(db, USERS_COLLECTION, userId),
+    { favoriteImageIds: isFavorite ? arrayUnion(imageId) : arrayRemove(imageId) },
+    { merge: true },
+  );
+
+  return isFavorite;
+}
+
+export async function getFavoriteImages(userId: string): Promise<Image[]> {
+  const favorites = await getUserFavoriteIds(userId);
+  if (favorites.length === 0) return [];
+
+  const snapshots = await Promise.all(favorites.map((imageId) => getDoc(doc(db, IMAGES_COLLECTION, imageId))));
+
+  return sortByNewest(snapshots.filter((snapshot) => snapshot.exists()).map(toImage));
 }
 
 /* ---------------------------------- Auth --------------------------------- */
@@ -149,12 +188,29 @@ export async function reloadCurrentUserInfo(): Promise<UserInfo | null> {
   return toUserInfo(user);
 }
 
+async function ensureUserDocument(user: User): Promise<void> {
+  const reference = doc(db, USERS_COLLECTION, user.uid);
+  const snapshot = await getDoc(reference);
+
+  if (snapshot.exists()) return;
+
+  await setDoc(reference, {
+    email: user.email ?? '',
+    displayName: user.displayName || user.email?.split('@')[0] || 'Utilisateur',
+    photoURL: user.photoURL ?? null,
+    createdAt: Date.now(),
+    favoriteImageIds: [],
+  });
+}
+
 export async function login(email: string, password: string): Promise<void> {
-  await signInWithEmailAndPassword(auth, email, password);
+  const credential = await signInWithEmailAndPassword(auth, email, password);
+  await ensureUserDocument(credential.user);
 }
 
 export async function register(email: string, password: string): Promise<void> {
-  await createUserWithEmailAndPassword(auth, email, password);
+  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  await ensureUserDocument(credential.user);
 }
 
 export async function logout(): Promise<void> {
