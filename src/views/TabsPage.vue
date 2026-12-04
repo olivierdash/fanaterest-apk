@@ -27,8 +27,15 @@
 import { IonIcon, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/vue';
 import { home, homeOutline, person, personOutline, search, searchOutline } from 'ionicons/icons';
 import { useRoute } from 'vue-router';
+import { onMounted } from 'vue';
+
+import { initialiserNotifications } from '@/services/push';
 
 const route = useRoute();
+
+onMounted(() => {
+  initialiserNotifications().catch((erreur) => console.error('Notifications:', erreur));
+});
 
 function estActif(name: string): boolean {
   return route.name === name;
